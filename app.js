@@ -48,14 +48,30 @@ async function auth(kind){
 }
 $("loginBtn").onclick = ()=>auth("in");
 $("signupBtn").onclick = ()=>auth("up");
-$("logoutBtn").onclick = async ()=>{ await sb.auth.signOut(); };
+$("logoutBtn").onclick = async ()=>{ localStorage.setItem("noAutoGuest","1"); await sb.auth.signOut(); };
+$("guestBtn").onclick = ()=>{ localStorage.removeItem("noAutoGuest"); startGuest(); };
+
+// メール・パスワードなしで使う（Supabase の匿名ログイン）
+async function startGuest(){
+  msg($("authMsg"),"準備しています…");
+  const { error } = await sb.auth.signInAnonymously();
+  if(error){
+    show("authView");
+    msg($("authMsg"),"メールなしで始められませんでした（Supabase で匿名ログインを有効にしてください）","err");
+  }
+}
 
 sb.auth.onAuthStateChange((_e, session)=>{ setTimeout(()=>applySession(session),0); });
 async function applySession(session){
   const inUser = !!session;
-  $("logoutBtn").classList.toggle("hidden", !inUser);
+  const guest = !!session?.user?.is_anonymous;
+  $("logoutBtn").classList.toggle("hidden", !inUser || guest);
   $("tabbar").classList.toggle("hidden", !inUser);
-  if(!inUser){ races=[]; show("authView"); return; }
+  if(!inUser){
+    races=[];
+    if(!localStorage.getItem("noAutoGuest")) return startGuest();
+    show("authView"); return;
+  }
   const visible = ["addView","listView","statsView"].some(v=>!$(v).classList.contains("hidden"));
   if(!visible) show("addView");
   await loadRaces();
