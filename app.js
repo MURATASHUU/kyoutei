@@ -16,6 +16,7 @@ function opts(sel, list, first){
 }
 function msg(el, text, type){ el.textContent = text; el.className = "msg " + (type||""); }
 function today(){ const d=new Date(); d.setMinutes(d.getMinutes()-d.getTimezoneOffset()); return d.toISOString().slice(0,10); }
+function pctTxt(v){ return v ? esc(v)+"%" : "―"; }
 function yen(n){ return n==null ? "―" : Number(n).toLocaleString("ja-JP")+"円"; }
 
 /* ---------- 画面切り替え ---------- */
@@ -73,6 +74,12 @@ function buildForm(){
       <input data-k="name" data-l="${l}" type="text" placeholder="選手名">
       <input data-k="st" data-l="${l}" type="text" inputmode="decimal" placeholder=".15">
       <select data-k="rank" data-l="${l}">${RANKS.map(r=>`<option value="${r}">${r||"―"}</option>`).join("")}</select>
+    </div>
+    <div class="entry-motor">
+      <span class="mlabel">モー<br>ター</span>
+      <input data-k="motor" data-l="${l}" type="text" inputmode="numeric" placeholder="No.">
+      <input data-k="m2" data-l="${l}" type="text" inputmode="decimal" placeholder="2連率%">
+      <input data-k="m3" data-l="${l}" type="text" inputmode="decimal" placeholder="3連率%">
     </div>`).join("");
   $("entryRows").addEventListener("change", updateCombo);
 }
@@ -82,6 +89,9 @@ function readEntries(){
     name:document.querySelector(`[data-k=name][data-l="${l}"]`).value.trim(),
     st:document.querySelector(`[data-k=st][data-l="${l}"]`).value.trim(),
     rank:document.querySelector(`[data-k=rank][data-l="${l}"]`).value,
+    motor:document.querySelector(`[data-k=motor][data-l="${l}"]`).value.trim(),
+    m2:document.querySelector(`[data-k=m2][data-l="${l}"]`).value.trim().replace("%",""),
+    m3:document.querySelector(`[data-k=m3][data-l="${l}"]`).value.trim().replace("%",""),
   }));
 }
 function comboOf(entries){
@@ -109,7 +119,7 @@ $("raceForm").addEventListener("submit", async (ev)=>{
   races.unshift(data); sortRaces();
   msg($("formMsg"),`保存しました（${row.venue} ${row.race_no}R）`,"ok");
   // 同じ日・同じ場の次のレースを続けて入れやすくする
-  entries.forEach(e=>{ ["name","st","rank"].forEach(k=>document.querySelector(`[data-k=${k}][data-l="${e.lane}"]`).value=""); });
+  entries.forEach(e=>{ ["name","st","rank","motor","m2","m3"].forEach(k=>document.querySelector(`[data-k=${k}][data-l="${e.lane}"]`).value=""); });
   $("fPayout").value=""; $("fMemo").value=""; $("fFinal").checked=false; $("fRaceName").value = row.race_name||"";
   if(row.race_no<12) $("fRaceNo").value = String(row.race_no+1);
   updateCombo(); window.scrollTo(0,0);
@@ -159,8 +169,8 @@ function renderList(){
         </div>
       </div>
       <div class="race-body">
-        <table class="rtable"><tr><th>枠</th><th>選手名</th><th>展示ST</th><th>着順</th></tr>
-        ${es.map(e=>`<tr><td><span class="lane l${e.lane}">${e.lane}</span></td><td>${esc(e.name||"―")}</td><td>${esc(e.st||"―")}</td><td><b>${esc(e.rank||"―")}</b></td></tr>`).join("")}
+        <table class="rtable"><tr><th>枠</th><th>選手名<br>モーター</th><th>展示ST</th><th>2連率<br>3連率</th><th>着順</th></tr>
+        ${es.map(e=>`<tr><td><span class="lane l${e.lane}">${e.lane}</span></td><td>${esc(e.name||"―")}<div class="muted">${e.motor?"No."+esc(e.motor):""}</div></td><td>${esc(e.st||"―")}</td><td class="mrate">${(e.m2||e.m3)?pctTxt(e.m2)+"<br>"+pctTxt(e.m3):"―"}</td><td><b>${esc(e.rank||"―")}</b></td></tr>`).join("")}
         </table>
         ${r.memo?`<p class="muted">メモ：${esc(r.memo)}</p>`:""}
         <button class="btn-del" data-del="${r.id}">この記録を削除</button>
