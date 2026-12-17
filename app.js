@@ -1,0 +1,215 @@
+const sb = supabase.createClient(window.APP_CONFIG.SUPABASE_URL, window.APP_CONFIG.SUPABASE_KEY);
+
+const VENUES = ["桐生","戸田","江戸川","平和島","多摩川","浜名湖","蒲郡","常滑","津","三国","びわこ","住之江",
+  "尼崎","鳴門","丸亀","児島","宮島","徳山","下関","若松","芦屋","福岡","唐津","大村"];
+const GRADES = ["SG","G1","G2","G3","一般"];
+const RANKS = ["","1","2","3","4","5","6","欠場","失格","転覆","F"];
+const MAN = 10000;
+
+const $ = (id) => document.getElementById(id);
+let races = [];
+
+function esc(s){return String(s ?? "").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+function opts(sel, list, first){
+  sel.innerHTML = (first!==undefined?`<option value="">${first}</option>`:"") +
+    list.map(v=>`<option value="${esc(v)}">${esc(v)}</option>`).join("");
+}
+function msg(el, text, type){ el.textContent = text; el.className = "msg " + (type||""); }
+function today(){ const d=new Date(); d.setMinutes(d.getMinutes()-d.getTimezoneOffset()); return d.toISOString().slice(0,10); }
+function yen(n){ return n==null ? "―" : Number(n).toLocaleString("ja-JP")+"円"; }
+
+/* ---------- 画面切り替え ---------- */
+function show(viewId){
+  ["authView","addView","listView","statsView"].forEach(v=>$(v).classList.toggle("hidden", v!==viewId));
+  document.querySelectorAll(".tab").forEach(t=>t.classList.toggle("active", t.dataset.view===viewId));
+  if(viewId==="listView") renderList();
+  if(viewId==="statsView") renderStats();
+  window.scrollTo(0,0);
+}
+document.querySelectorAll(".tab").forEach(t=>t.addEventListener("click",()=>show(t.dataset.view)));
+
+/* ---------- ログイン ---------- */
+async function auth(kind){
+  const email=$("email").value.trim(), password=$("password").value;
+  if(!email||!password) return msg($("authMsg"),"メールアドレスとパスワードを入力してください","err");
+  msg($("authMsg"), kind==="up"?"登録しています…":"ログインしています…");
+  const { error } = kind==="up"
+    ? await sb.auth.signUp({ email, password })
+    : await sb.auth.signInWithPassword({ email, password });
+  if(error){
+    const m = /Invalid login/i.test(error.message) ? "メールアドレスかパスワードが違います"
+      : /already registered/i.test(error.message) ? "このメールアドレスはすでに登録されています"
+      : /at least 6/i.test(error.message) ? "パスワードは6文字以上にしてください"
+      : "エラー：" + error.message;
+    return msg($("authMsg"), m, "err");
+  }
+  msg($("authMsg"),"");
+}
+$("loginBtn").onclick = ()=>auth("in");
+$("signupBtn").onclick = ()=>auth("up");
+$("logoutBtn").onclick = async ()=>{ await sb.auth.signOut(); };
+
+sb.auth.onAuthStateChange((_e, session)=>{ setTimeout(()=>applySession(session),0); });
+async function applySession(session){
+  const inUser = !!session;
+  $("logoutBtn").classList.toggle("hidden", !inUser);
+  $("tabbar").classList.toggle("hidden", !inUser);
+  if(!inUser){ races=[]; show("authView"); return; }
+  const visible = ["addView","listView","statsView"].some(v=>!$(v).classList.contains("hidden"));
+  if(!visible) show("addView");
+  await loadRaces();
+}
+
+/* ---------- 記録フォーム ---------- */
+function buildForm(){
+  opts($("fVenue"), VENUES);
+  opts($("fGrade"), GRADES); $("fGrade").value="一般";
+  opts($("fRaceNo"), Array.from({length:12},(_,i)=>`${i+1}`)); 
+  [...$("fRaceNo").options].forEach(o=>o.textContent=o.value+"R");
+  $("fDate").value = today();
+  $("entryRows").innerHTML = [1,2,3,4,5,6].map(l=>`
+    <div class="entry">
+      <span class="lane l${l}">${l}</span>
+      <input data-k="name" data-l="${l}" type="text" placeholder="選手名">
+      <input data-k="st" data-l="${l}" type="text" inputmode="decimal" placeholder=".15">
+      <select data-k="rank" data-l="${l}">${RANKS.map(r=>`<option value="${r}">${r||"―"}</option>`).join("")}</select>
+    </div>`).join("");
+  $("entryRows").addEventListener("change", updateCombo);
+}
+function readEntries(){
+  return [1,2,3,4,5,6].map(l=>({
+    lane:l,
+    name:document.querySelector(`[data-k=name][data-l="${l}"]`).value.trim(),
+    st:document.querySelector(`[data-k=st][data-l="${l}"]`).value.trim(),
+    rank:document.querySelector(`[data-k=rank][data-l="${l}"]`).value,
+  }));
+}
+function comboOf(entries){
+  const byRank = r => entries.find(e=>e.rank===String(r));
+  const a=byRank(1), b=byRank(2), c=byRank(3);
+  return (a&&b&&c) ? `${a.lane}-${b.lane}-${c.lane}` : "";
+}
+function updateCombo(){ $("comboPreview").textContent = comboOf(readEntries()) || "―"; }
+
+$("raceForm").addEventListener("submit", async (ev)=>{
+  ev.preventDefault();
+  const entries = readEntries();
+  const ranks = entries.map(e=>e.rank).filter(r=>/^[1-6]$/.test(r));
+  if(new Set(ranks).size !== ranks.length) return msg($("formMsg"),"同じ着順が重なっています","err");
+  const payoutRaw = $("fPayout").value;
+  const row = {
+    race_date:$("fDate").value, venue:$("fVenue").value, race_no:Number($("fRaceNo").value),
+    grade:$("fGrade").value, race_name:$("fRaceName").value.trim()||null, is_final:$("fFinal").checked,
+    entries, result:comboOf(entries)||null, payout: payoutRaw===""?null:Number(payoutRaw),
+    memo:$("fMemo").value.trim()||null,
+  };
+  msg($("formMsg"),"保存しています…");
+  const { data, error } = await sb.from("races").insert(row).select().single();
+  if(error) return msg($("formMsg"),"保存できませんでした："+error.message,"err");
+  races.unshift(data); sortRaces();
+  msg($("formMsg"),`保存しました（${row.venue} ${row.race_no}R）`,"ok");
+  // 同じ日・同じ場の次のレースを続けて入れやすくする
+  entries.forEach(e=>{ ["name","st","rank"].forEach(k=>document.querySelector(`[data-k=${k}][data-l="${e.lane}"]`).value=""); });
+  $("fPayout").value=""; $("fMemo").value=""; $("fFinal").checked=false; $("fRaceName").value = row.race_name||"";
+  if(row.race_no<12) $("fRaceNo").value = String(row.race_no+1);
+  updateCombo(); window.scrollTo(0,0);
+});
+
+/* ---------- データ読み込み ---------- */
+function sortRaces(){
+  races.sort((a,b)=> (b.race_date.localeCompare(a.race_date)) || a.venue.localeCompare(b.venue,"ja") || (b.race_no-a.race_no));
+}
+async function loadRaces(){
+  const { data, error } = await sb.from("races").select("*").order("race_date",{ascending:false}).limit(5000);
+  if(error){ console.error(error); return; }
+  races = data||[]; sortRaces();
+  if(!$("listView").classList.contains("hidden")) renderList();
+  if(!$("statsView").classList.contains("hidden")) renderStats();
+}
+
+/* ---------- 一覧 ---------- */
+function buildFilters(){
+  opts($("lVenue"), VENUES, "すべて");
+  opts($("lGrade"), GRADES, "すべて");
+  ["lVenue","lGrade","lFinal"].forEach(id=>$(id).addEventListener("change", renderList));
+}
+function renderList(){
+  const v=$("lVenue").value, g=$("lGrade").value, f=$("lFinal").checked;
+  const list = races.filter(r=>(!v||r.venue===v)&&(!g||r.grade===g)&&(!f||r.is_final));
+  $("listCount").textContent = races.length ? `${list.length}件` : "";
+  if(!list.length){
+    $("raceList").innerHTML = `<div class="card center muted">${races.length?"条件に合う記録はありません":"まだ記録がありません。「記録する」から追加しましょう"}</div>`;
+    return;
+  }
+  $("raceList").innerHTML = list.map(r=>{
+    const es = (r.entries||[]);
+    const win = es.find(e=>e.rank==="1");
+    const man = r.payout!=null && r.payout>=MAN;
+    return `<div class="race" data-id="${r.id}">
+      <div class="race-head">
+        <div>
+          <div class="race-title">${esc(r.venue)} ${r.race_no}R ${r.race_name?`<span class="muted">${esc(r.race_name)}</span>`:""}</div>
+          <div class="race-sub">${esc(r.race_date)}
+            <span class="badge ${esc(r.grade)}">${esc(r.grade)}</span>${r.is_final?`<span class="badge final">優勝戦</span>`:""}</div>
+          ${r.is_final&&win?`<div class="winner">🏆 優勝：<b>${esc(win.name||win.lane+"号艇")}</b></div>`:""}
+        </div>
+        <div class="race-right">
+          <div class="combo">${esc(r.result||"―")}</div>
+          <div class="payout ${man?"man":""}">${man?"万舟 ":""}${yen(r.payout)}</div>
+        </div>
+      </div>
+      <div class="race-body">
+        <table class="rtable"><tr><th>枠</th><th>選手名</th><th>展示ST</th><th>着順</th></tr>
+        ${es.map(e=>`<tr><td><span class="lane l${e.lane}">${e.lane}</span></td><td>${esc(e.name||"―")}</td><td>${esc(e.st||"―")}</td><td><b>${esc(e.rank||"―")}</b></td></tr>`).join("")}
+        </table>
+        ${r.memo?`<p class="muted">メモ：${esc(r.memo)}</p>`:""}
+        <button class="btn-del" data-del="${r.id}">この記録を削除</button>
+      </div>
+    </div>`;
+  }).join("");
+}
+$("raceList").addEventListener("click", async (ev)=>{
+  const del = ev.target.closest("[data-del]");
+  if(del){
+    if(!confirm("この記録を削除しますか？")) return;
+    const { error } = await sb.from("races").delete().eq("id", del.dataset.del);
+    if(error) return alert("削除できませんでした："+error.message);
+    races = races.filter(r=>r.id!==del.dataset.del); renderList(); return;
+  }
+  const head = ev.target.closest(".race-head");
+  if(head) head.parentElement.classList.toggle("open");
+});
+
+/* ---------- 万舟率 ---------- */
+function renderStats(){
+  const withPay = races.filter(r=>r.payout!=null);
+  const manAll = withPay.filter(r=>r.payout>=MAN).length;
+  const pct = (a,b)=> b? (a/b*100).toFixed(1)+"%" : "―";
+  $("statsSummary").innerHTML = `
+    <div class="stat"><b>${withPay.length}</b><span>配当ありの記録</span></div>
+    <div class="stat"><b>${manAll}</b><span>万舟の数</span></div>
+    <div class="stat"><b>${pct(manAll,withPay.length)}</b><span>全体の万舟率</span></div>`;
+  if(!withPay.length){
+    $("statsTable").innerHTML = `<p class="muted center">配当を入れたレースを記録すると、ここに場ごとの万舟率が出ます。</p>`;
+    return;
+  }
+  const map = {};
+  withPay.forEach(r=>{
+    const s = map[r.venue] ||= { venue:r.venue, n:0, man:0, sum:0, max:0, in1:0, inN:0 };
+    s.n++; s.sum+=r.payout; s.max=Math.max(s.max,r.payout); if(r.payout>=MAN) s.man++;
+    const w=(r.entries||[]).find(e=>e.rank==="1"); if(w){ s.inN++; if(w.lane===1) s.in1++; }
+  });
+  const rows = Object.values(map).map(s=>({...s, rate:s.man/s.n})).sort((a,b)=>b.rate-a.rate||b.n-a.n);
+  const top = Math.max(...rows.map(r=>r.rate), 0.0001);
+  $("statsTable").innerHTML = rows.map((s,i)=>`
+    <div class="vrow">
+      <div class="vrank">${i+1}</div>
+      <div class="vname">${esc(s.venue)}</div>
+      <div class="bar"><i style="width:${(s.rate/top*100).toFixed(1)}%"></i></div>
+      <div class="vrate">${(s.rate*100).toFixed(1)}%</div>
+      <div class="vsub">万舟 ${s.man}/${s.n}R ・ 平均配当 ${yen(Math.round(s.sum/s.n))} ・ 最高 ${yen(s.max)} ・ 1号艇1着率 ${pct(s.in1,s.inN)}</div>
+    </div>`).join("");
+}
+
+/* ---------- 起動 ---------- */
+buildForm(); buildFilters();

@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>競艇道場</title>
+  <meta name="theme-color" content="#0a3d91">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="競艇道場">
+  <link rel="stylesheet" href="style.css?v=1">
+</head>
+<body>
+  <header class="topbar">
+    <h1>🚤 競艇道場</h1>
+    <button id="logoutBtn" class="btn-ghost hidden">ログアウト</button>
+  </header>
+
+  <!-- ログイン画面 -->
+  <main id="authView" class="view hidden">
+    <section class="card">
+      <h2>ようこそ</h2>
+      <p class="muted">レース結果を記録して、自分だけのデータで万舟率を分析しよう。</p>
+      <label>メールアドレス<input id="email" type="email" autocomplete="email" inputmode="email"></label>
+      <label>パスワード（6文字以上）<input id="password" type="password" autocomplete="current-password"></label>
+      <button id="loginBtn" class="btn">ログイン</button>
+      <button id="signupBtn" class="btn btn-outline">新規登録</button>
+      <p id="authMsg" class="msg"></p>
+    </section>
+  </main>
+
+  <!-- 記録する -->
+  <main id="addView" class="view hidden">
+    <form id="raceForm" class="card">
+      <h2>レース結果を記録</h2>
+      <div class="grid2">
+        <label>日付<input id="fDate" type="date" required></label>
+        <label>レース<select id="fRaceNo"></select></label>
+      </div>
+      <div class="grid2">
+        <label>レース場<select id="fVenue"></select></label>
+        <label>グレード<select id="fGrade"></select></label>
+      </div>
+      <label>レース名（任意）<input id="fRaceName" type="text" placeholder="例：グランプリ"></label>
+      <label class="check"><input id="fFinal" type="checkbox"> 優勝戦</label>
+
+      <h3>出走表と結果</h3>
+      <div class="entries-head"><span>枠</span><span>選手名</span><span>展示ST</span><span>着順</span></div>
+      <div id="entryRows"></div>
+
+      <label>3連単の配当（円）<input id="fPayout" type="number" inputmode="numeric" min="0" step="10" placeholder="例：12340"></label>
+      <p class="muted">着順から3連単の組番は自動で入ります：<b id="comboPreview">―</b></p>
+      <label>メモ（任意）<textarea id="fMemo" rows="2"></textarea></label>
+      <button type="submit" class="btn">保存する</button>
+      <p id="formMsg" class="msg"></p>
+    </form>
+  </main>
+
+  <!-- 一覧 -->
+  <main id="listView" class="view hidden">
+    <section class="card filters">
+      <div class="grid2">
+        <label>レース場<select id="lVenue"></select></label>
+        <label>グレード<select id="lGrade"></select></label>
+      </div>
+      <label class="check"><input id="lFinal" type="checkbox"> 優勝戦（優勝者）だけ表示</label>
+    </section>
+    <p id="listCount" class="muted center"></p>
+    <div id="raceList"></div>
+  </main>
+
+  <!-- 万舟率 -->
+  <main id="statsView" class="view hidden">
+    <section class="card">
+      <h2>レース場別 万舟率</h2>
+      <p class="muted">記録したレースのうち、3連単の配当が10,000円以上だった割合です。</p>
+      <div id="statsSummary" class="summary"></div>
+      <div id="statsTable"></div>
+    </section>
+  </main>
+
+  <nav id="tabbar" class="tabbar hidden">
+    <button data-view="addView" class="tab active">✍️<span>記録する</span></button>
+    <button data-view="listView" class="tab">📋<span>一覧</span></button>
+    <button data-view="statsView" class="tab">📊<span>万舟率</span></button>
+  </nav>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js?v=1"></script>
+  <script src="app.js?v=1"></script>
+</body>
+</html>

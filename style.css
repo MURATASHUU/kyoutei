@@ -1,0 +1,88 @@
+:root{
+  --navy:#0a3d91; --blue:#1e6fd9; --sky:#e8f1fd; --white:#fff;
+  --text:#14213d; --muted:#6b7a90; --line:#d6e2f3; --red:#d93025; --gold:#f2b705;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP",sans-serif;
+  background:var(--sky);color:var(--text);font-size:16px;
+  padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+.hidden{display:none!important}
+.topbar{position:sticky;top:0;z-index:10;display:flex;align-items:center;justify-content:space-between;
+  background:linear-gradient(90deg,var(--navy),var(--blue));color:#fff;
+  padding:calc(10px + env(safe-area-inset-top)) 16px 10px}
+.topbar h1{font-size:20px;margin:0;letter-spacing:.05em}
+.view{max-width:640px;margin:0 auto;padding:12px}
+.card{background:#fff;border-radius:14px;padding:16px;margin-bottom:12px;box-shadow:0 2px 8px rgba(10,61,145,.08)}
+h2{font-size:18px;margin:0 0 10px;color:var(--navy)}
+h3{font-size:16px;margin:16px 0 8px;color:var(--navy);border-left:4px solid var(--blue);padding-left:8px}
+label{display:block;font-size:14px;color:var(--muted);margin-bottom:10px}
+input,select,textarea{display:block;width:100%;margin-top:4px;font-size:16px;padding:10px;
+  min-height:46px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--text)}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--blue);border-color:var(--blue)}
+label.check{display:flex;align-items:center;gap:10px;color:var(--text);font-size:16px;min-height:46px}
+label.check input{width:24px;height:24px;min-height:0;margin:0}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.btn{display:block;width:100%;min-height:50px;font-size:17px;font-weight:700;border:none;border-radius:12px;
+  background:var(--blue);color:#fff;margin-top:8px;cursor:pointer}
+.btn:active{background:var(--navy)}
+.btn-outline{background:#fff;color:var(--blue);border:2px solid var(--blue)}
+.btn-ghost{background:transparent;color:#fff;border:1px solid rgba(255,255,255,.7);border-radius:8px;
+  padding:8px 12px;font-size:14px;min-height:40px}
+.btn-del{background:#fff;color:var(--red);border:1px solid var(--red);border-radius:10px;
+  padding:8px 14px;font-size:14px;min-height:40px;margin-top:10px}
+.muted{color:var(--muted);font-size:14px}
+.center{text-align:center}
+.msg{min-height:1.2em;font-size:14px;margin:8px 0 0}
+.msg.err{color:var(--red)} .msg.ok{color:#188038}
+
+/* 枠番カラー（1白 2黒 3赤 4青 5黄 6緑） */
+.lane{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:8px;
+  font-weight:800;font-size:17px;flex-shrink:0;border:1px solid #bbb}
+.l1{background:#fff;color:#000}.l2{background:#222;color:#fff}.l3{background:#e53935;color:#fff}
+.l4{background:#1e6fd9;color:#fff}.l5{background:#fdd835;color:#000}.l6{background:#2e9d4a;color:#fff}
+
+.entries-head,.entry{display:grid;grid-template-columns:38px 1fr 76px 70px;gap:6px;align-items:center}
+.entries-head{font-size:12px;color:var(--muted);margin-bottom:4px}
+.entry{margin-bottom:6px}
+.entry input,.entry select{margin:0;padding:8px}
+
+/* 一覧カード */
+.race{background:#fff;border-radius:14px;margin-bottom:10px;box-shadow:0 2px 8px rgba(10,61,145,.08);overflow:hidden}
+.race-head{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:12px 14px;cursor:pointer}
+.race-title{font-weight:700}
+.race-sub{font-size:13px;color:var(--muted);margin-top:2px}
+.badge{display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:999px;margin-right:4px;
+  background:var(--sky);color:var(--navy)}
+.badge.SG{background:var(--gold);color:#000}.badge.G1{background:var(--navy);color:#fff}
+.badge.G2{background:var(--blue);color:#fff}.badge.final{background:var(--red);color:#fff}
+.race-right{text-align:right;flex-shrink:0}
+.combo{font-size:18px;font-weight:800;color:var(--navy)}
+.payout{font-size:13px;color:var(--muted)}
+.payout.man{color:var(--red);font-weight:800}
+.race-body{border-top:1px solid var(--line);padding:10px 14px 14px;display:none}
+.race.open .race-body{display:block}
+.rtable{width:100%;border-collapse:collapse;font-size:14px}
+.rtable td,.rtable th{padding:6px 4px;border-bottom:1px solid var(--line);text-align:left}
+.rtable th{font-size:12px;color:var(--muted);font-weight:400}
+.winner{font-size:14px;margin-top:6px}
+
+/* 万舟率 */
+.summary{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0 14px}
+.stat{background:var(--sky);border-radius:12px;padding:10px;text-align:center}
+.stat b{display:block;font-size:22px;color:var(--navy)}
+.stat span{font-size:12px;color:var(--muted)}
+.vrow{display:grid;grid-template-columns:28px 64px 1fr 64px;gap:8px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.vrank{font-weight:800;color:var(--navy);text-align:center}
+.vname{font-weight:700}
+.bar{height:12px;background:var(--sky);border-radius:6px;overflow:hidden}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--blue),var(--navy))}
+.vrate{text-align:right;font-weight:800;color:var(--navy)}
+.vsub{grid-column:2/5;font-size:12px;color:var(--muted);margin-top:-4px}
+
+/* 下のタブ */
+.tabbar{position:fixed;bottom:0;left:0;right:0;display:flex;background:#fff;border-top:1px solid var(--line);
+  padding-bottom:env(safe-area-inset-bottom);z-index:10}
+.tab{flex:1;background:none;border:none;padding:8px 0;font-size:20px;color:var(--muted);min-height:60px;cursor:pointer}
+.tab span{display:block;font-size:12px;margin-top:2px}
+.tab.active{color:var(--blue);font-weight:700}
