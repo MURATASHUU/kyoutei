@@ -109,3 +109,12 @@ label.check input{width:24px;height:24px;min-height:0;margin:0}
 .fav{width:44px;height:44px;border:none;background:none;font-size:26px;color:#b8c6dc;cursor:pointer;padding:0}
 .fav.on{color:var(--gold)}
 .favmark{color:var(--gold);margin-right:2px}
+.racer[data-racer]{cursor:pointer}
+.racer[data-racer]:active{background:var(--sky)}
+/* 選手の詳しい情報 */
+.sheet-bg{position:fixed;inset:0;background:rgba(10,30,70,.45);z-index:30;display:flex;align-items:flex-end;justify-content:center}
+.sheet{background:#fff;width:100%;max-width:640px;max-height:88vh;overflow:auto;border-radius:18px 18px 0 0;
+  padding:16px 16px calc(20px + env(safe-area-inset-bottom))}
+.sheet-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;font-size:20px;font-weight:700}
+.sheet-head .muted{font-weight:400;margin-top:4px}
+.sheet-close{width:44px;height:44px;border:none;border-radius:50%;background:var(--sky);color:var(--navy);font-size:18px;flex-shrink:0}

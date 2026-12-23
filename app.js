@@ -261,7 +261,7 @@ function racerLabel(name){
 }
 async function loadRacers(){
   try{
-    const res = await fetch("racers.json?v=4");
+    const res = await fetch("racers.json?v=6");
     if(!res.ok) throw new Error(res.status);
     const d = await res.json();
     racers = d.racers || []; racersPeriod = d.period || "";
@@ -280,20 +280,28 @@ function renderRacers(){
   const q = normName($("rSearch").value), c=$("rClass").value, b=$("rBranch").value, fo=$("rFav").checked;
   const list = racers.filter(r=>(!fo||favs.has(r.no))&&(!c||r.c===c)&&(!b||r.branch===b)&&(!q||normName(r.name).includes(q)||normName(r.kana).includes(q)||String(r.no).startsWith(q)));
   $("racerCount").textContent = `${list.length}人`;
-  if(fo && !list.length){ $("racerList").innerHTML = `<p class="muted center">お気に入りはまだいません。☆を押すと登録できます。</p>`; return; }
+  const missing = fo ? [...favs].filter(no=>!racers.some(r=>r.no===no)) : [];
+  if(fo && !list.length && !missing.length){ $("racerList").innerHTML = `<p class="muted center">お気に入りはまだいません。☆を押すと登録できます。</p>`; return; }
   const shown = list.slice(0, 300);
   $("racerList").innerHTML = shown.map(r=>`
-    <div class="racer">
+    <div class="racer" data-racer="${esc(r.no)}">
       <div class="rno">${esc(r.no)}</div>
       <div class="rname"><span class="${r.c==="A1"?"a1":""}">${esc(r.name)}</span><div class="muted">${esc(r.branch)}・${esc(r.age)}歳・勝率 ${esc(r.rate)}</div></div>
       ${classBadge(r.c)}
       <button class="fav ${favs.has(r.no)?"on":""}" data-fav="${esc(r.no)}" aria-label="お気に入り">${favs.has(r.no)?"★":"☆"}</button>
+    </div>`).join("") + missing.map(no=>`
+    <div class="racer">
+      <div class="rno">${esc(no)}</div>
+      <div class="rname muted">今期の名簿にいない選手（引退など）</div><span></span>
+      <button class="fav on" data-fav="${esc(no)}" aria-label="お気に入り">★</button>
     </div>`).join("") + (list.length>shown.length?`<p class="muted center">ほか${list.length-shown.length}人（検索でしぼりこんでください）</p>`:"");
 }
 ["rSearch","rClass","rBranch","rFav"].forEach(id=>$(id).addEventListener("input", renderRacers));
 let favBusy = false;
 $("racerList").addEventListener("click", async (ev)=>{
-  const btn = ev.target.closest("[data-fav]"); if(!btn || favBusy) return;
+  const btn = ev.target.closest("[data-fav]");
+  if(!btn){ const row = ev.target.closest("[data-racer]"); if(row) openRacer(row.dataset.racer); return; }
+  if(favBusy) return;
   const no = btn.dataset.fav;
   favBusy = true;
   try{
@@ -310,6 +318,45 @@ $("racerList").addEventListener("click", async (ev)=>{
     renderRacers();
   } finally { favBusy = false; }
 });
+
+/* ---------- 選手の履歴 ---------- */
+function openRacer(no){
+  const r = racers.find(x=>x.no===no); if(!r) return;
+  const key = normName(r.name);
+  const hist = [];
+  races.forEach(rc=>(rc.entries||[]).forEach(e=>{ if(e.name && normName(e.name)===key) hist.push({rc, e}); }));
+  const starts = hist.filter(h=>/^[1-6]$/.test(h.e.rank));
+  const cnt = (n)=>starts.filter(h=>Number(h.e.rank)<=n).length;
+  const pct = (a)=> starts.length ? (a/starts.length*100).toFixed(1)+"%" : "―";
+  $("sheetTitle").innerHTML = `${favs.has(r.no)?`<span class="favmark">★</span>`:""}<span class="${r.c==="A1"?"a1":""}">${esc(r.name)}</span> ${classBadge(r.c)}
+    <div class="muted">${esc(r.no)}・${esc(r.kana)}・${esc(r.branch)}・${esc(r.age)}歳・勝率 ${esc(r.rate)}</div>`;
+  $("sheetBody").innerHTML = `
+    <h3>自分の記録での成績</h3>
+    <div class="summary">
+      <div class="stat"><b>${hist.length}</b><span>出走</span></div>
+      <div class="stat"><b>${cnt(1)}</b><span>1着</span></div>
+      <div class="stat"><b>${pct(cnt(1))}</b><span>1着率</span></div>
+      <div class="stat"><b>${pct(cnt(2))}</b><span>2連対率</span></div>
+      <div class="stat"><b>${pct(cnt(3))}</b><span>3連対率</span></div>
+      <div class="stat"><b>${esc(avgSt(hist))}</b><span>平均展示ST</span></div>
+    </div>
+    <h3>着順の履歴（新しい順）</h3>
+    ${hist.length ? `<table class="rtable"><tr><th>日付</th><th>場・R</th><th>枠</th><th>展示ST</th><th>着順</th></tr>
+      ${hist.map(({rc,e})=>`<tr><td>${esc(rc.race_date.slice(5).replace("-","/"))}<div class="muted">${esc(rc.race_date.slice(0,4))}</div></td>
+        <td>${esc(rc.venue)} ${rc.race_no}R<div><span class="badge ${esc(rc.grade)}">${esc(rc.grade)}</span>${rc.is_final?`<span class="badge final">優勝戦</span>`:""}</div></td>
+        <td><span class="lane l${e.lane}">${e.lane}</span></td><td>${esc(e.st||"―")}</td>
+        <td><b class="${e.rank==="1"?"a1":""}">${esc(e.rank||"―")}</b></td></tr>`).join("")}</table>`
+      : `<p class="muted center">この選手が出たレースはまだ記録されていません。<br>出走表に名前を入れて記録すると、ここに履歴が出ます。</p>`}`;
+  $("racerSheet").classList.remove("hidden");
+  document.body.style.overflow="hidden";
+}
+function avgSt(hist){
+  const v = hist.map(h=>parseFloat(String(h.e.st||"").replace(/^F/i,"").replace(/^\./,"0."))).filter(x=>!isNaN(x));
+  return v.length ? "."+(v.reduce((a,b)=>a+b,0)/v.length).toFixed(2).split(".")[1] : "―";
+}
+function closeSheet(){ $("racerSheet").classList.add("hidden"); document.body.style.overflow=""; }
+$("sheetClose").onclick = closeSheet;
+$("racerSheet").addEventListener("click", ev=>{ if(ev.target.id==="racerSheet") closeSheet(); });
 
 /* ---------- 起動 ---------- */
 loadRacers();

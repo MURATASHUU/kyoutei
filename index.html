@@ -10,7 +10,7 @@
   <link rel="apple-touch-icon" href="icons/icon-192.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="競艇道場">
-  <link rel="stylesheet" href="style.css?v=5">
+  <link rel="stylesheet" href="style.css?v=6">
 </head>
 <body>
   <header class="topbar">
@@ -99,6 +99,14 @@
     <div id="racerList" class="card racer-list"></div>
   </main>
 
+  <!-- 選手の詳しい情報 -->
+  <div id="racerSheet" class="sheet-bg hidden">
+    <div class="sheet">
+      <div class="sheet-head"><div id="sheetTitle"></div><button id="sheetClose" class="sheet-close" aria-label="閉じる">✕</button></div>
+      <div id="sheetBody"></div>
+    </div>
+  </div>
+
   <nav id="tabbar" class="tabbar hidden">
     <button data-view="addView" class="tab active">✍️<span>記録する</span></button>
     <button data-view="listView" class="tab">📋<span>一覧</span></button>
@@ -108,6 +116,6 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="config.js?v=1"></script>
-  <script src="app.js?v=5"></script>
+  <script src="app.js?v=6"></script>
 </body>
 </html>
