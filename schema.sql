@@ -35,3 +35,40 @@ create policy "races_delete_own" on public.races
   for delete using (user_id = auth.uid());
 
 grant select, insert, update, delete on public.races to authenticated;
+
+-- お気に入り選手（1人につき100人まで）
+create table if not exists public.favorites (
+  id          uuid primary key default gen_random_uuid(),
+  user_id     uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  racer_no    text not null,
+  created_at  timestamptz not null default now(),
+  unique (user_id, racer_no)
+);
+
+alter table public.favorites enable row level security;
+
+drop policy if exists "favorites_select_own" on public.favorites;
+drop policy if exists "favorites_insert_own" on public.favorites;
+drop policy if exists "favorites_delete_own" on public.favorites;
+
+create policy "favorites_select_own" on public.favorites
+  for select using (user_id = auth.uid());
+create policy "favorites_insert_own" on public.favorites
+  for insert with check (user_id = auth.uid());
+create policy "favorites_delete_own" on public.favorites
+  for delete using (user_id = auth.uid());
+
+grant select, insert, delete on public.favorites to authenticated;
+
+create or replace function public.favorites_limit() returns trigger
+language plpgsql as $$
+begin
+  if (select count(*) from public.favorites where user_id = new.user_id) >= 100 then
+    raise exception 'お気に入りの上限（100人）に達しています';
+  end if;
+  return new;
+end $$;
+
+drop trigger if exists favorites_limit_trg on public.favorites;
+create trigger favorites_limit_trg before insert on public.favorites
+  for each row execute function public.favorites_limit();
