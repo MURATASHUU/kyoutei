@@ -10,7 +10,7 @@
   <link rel="apple-touch-icon" href="icons/icon-192.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="競艇道場">
-  <link rel="stylesheet" href="style.css?v=3">
+  <link rel="stylesheet" href="style.css?v=4">
 </head>
 <body>
   <header class="topbar">
@@ -50,6 +50,7 @@
       <h3>出走表と結果</h3>
       <div class="entries-head"><span>枠</span><span>選手名</span><span>展示ST</span><span>着順</span></div>
       <div id="entryRows"></div>
+      <datalist id="racerNames"></datalist>
 
       <label>3連単の配当（円）<input id="fPayout" type="number" inputmode="numeric" min="0" step="10" placeholder="例：12340"></label>
       <p class="muted">着順から3連単の組番は自動で入ります：<b id="comboPreview">―</b></p>
@@ -82,14 +83,30 @@
     </section>
   </main>
 
+  <!-- 選手一覧 -->
+  <main id="racerView" class="view hidden">
+    <section class="card filters">
+      <h2>選手一覧</h2>
+      <p id="racerPeriod" class="muted"></p>
+      <label>名前・登録番号で検索<input id="rSearch" type="search" placeholder="例：峰 竜太 / 4320"></label>
+      <div class="grid2">
+        <label>級別<select id="rClass"></select></label>
+        <label>支部<select id="rBranch"></select></label>
+      </div>
+    </section>
+    <p id="racerCount" class="muted center"></p>
+    <div id="racerList" class="card racer-list"></div>
+  </main>
+
   <nav id="tabbar" class="tabbar hidden">
     <button data-view="addView" class="tab active">✍️<span>記録する</span></button>
     <button data-view="listView" class="tab">📋<span>一覧</span></button>
     <button data-view="statsView" class="tab">📊<span>万舟率</span></button>
+    <button data-view="racerView" class="tab">👤<span>選手</span></button>
   </nav>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="config.js?v=1"></script>
-  <script src="app.js?v=3"></script>
+  <script src="app.js?v=4"></script>
 </body>
 </html>

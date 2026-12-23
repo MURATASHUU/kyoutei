@@ -21,10 +21,11 @@ function yen(n){ return n==null ? "―" : Number(n).toLocaleString("ja-JP")+"円
 
 /* ---------- 画面切り替え ---------- */
 function show(viewId){
-  ["authView","addView","listView","statsView"].forEach(v=>$(v).classList.toggle("hidden", v!==viewId));
+  ["authView","addView","listView","statsView","racerView"].forEach(v=>$(v).classList.toggle("hidden", v!==viewId));
   document.querySelectorAll(".tab").forEach(t=>t.classList.toggle("active", t.dataset.view===viewId));
   if(viewId==="listView") renderList();
   if(viewId==="statsView") renderStats();
+  if(viewId==="racerView") renderRacers();
   window.scrollTo(0,0);
 }
 document.querySelectorAll(".tab").forEach(t=>t.addEventListener("click",()=>show(t.dataset.view)));
@@ -72,7 +73,7 @@ async function applySession(session){
     if(!localStorage.getItem("noAutoGuest")) return startGuest();
     show("authView"); return;
   }
-  const visible = ["addView","listView","statsView"].some(v=>!$(v).classList.contains("hidden"));
+  const visible = ["addView","listView","statsView","racerView"].some(v=>!$(v).classList.contains("hidden"));
   if(!visible) show("addView");
   await loadRaces();
 }
@@ -87,7 +88,7 @@ function buildForm(){
   $("entryRows").innerHTML = [1,2,3,4,5,6].map(l=>`
     <div class="entry">
       <span class="lane l${l}">${l}</span>
-      <input data-k="name" data-l="${l}" type="text" placeholder="選手名">
+      <input data-k="name" data-l="${l}" type="text" placeholder="選手名" list="racerNames">
       <input data-k="st" data-l="${l}" type="text" inputmode="decimal" placeholder=".15">
       <select data-k="rank" data-l="${l}">${RANKS.map(r=>`<option value="${r}">${r||"―"}</option>`).join("")}</select>
     </div>
@@ -177,7 +178,7 @@ function renderList(){
           <div class="race-title">${esc(r.venue)} ${r.race_no}R ${r.race_name?`<span class="muted">${esc(r.race_name)}</span>`:""}</div>
           <div class="race-sub">${esc(r.race_date)}
             <span class="badge ${esc(r.grade)}">${esc(r.grade)}</span>${r.is_final?`<span class="badge final">優勝戦</span>`:""}</div>
-          ${r.is_final&&win?`<div class="winner">🏆 優勝：<b>${esc(win.name||win.lane+"号艇")}</b></div>`:""}
+          ${r.is_final&&win?`<div class="winner">🏆 優勝：<b>${win.name?racerLabel(win.name):win.lane+"号艇"}</b></div>`:""}
         </div>
         <div class="race-right">
           <div class="combo">${esc(r.result||"―")}</div>
@@ -186,7 +187,7 @@ function renderList(){
       </div>
       <div class="race-body">
         <table class="rtable"><tr><th>枠</th><th>選手名<br>モーター</th><th>展示ST</th><th>2連率<br>3連率</th><th>着順</th></tr>
-        ${es.map(e=>`<tr><td><span class="lane l${e.lane}">${e.lane}</span></td><td>${esc(e.name||"―")}<div class="muted">${e.motor?"No."+esc(e.motor):""}</div></td><td>${esc(e.st||"―")}</td><td class="mrate">${(e.m2||e.m3)?pctTxt(e.m2)+"<br>"+pctTxt(e.m3):"―"}</td><td><b>${esc(e.rank||"―")}</b></td></tr>`).join("")}
+        ${es.map(e=>`<tr><td><span class="lane l${e.lane}">${e.lane}</span></td><td>${racerLabel(e.name)}<div class="muted">${e.motor?"No."+esc(e.motor):""}</div></td><td>${esc(e.st||"―")}</td><td class="mrate">${(e.m2||e.m3)?pctTxt(e.m2)+"<br>"+pctTxt(e.m3):"―"}</td><td><b>${esc(e.rank||"―")}</b></td></tr>`).join("")}
         </table>
         ${r.memo?`<p class="muted">メモ：${esc(r.memo)}</p>`:""}
         <button class="btn-del" data-del="${r.id}">この記録を削除</button>
@@ -237,5 +238,46 @@ function renderStats(){
     </div>`).join("");
 }
 
+/* ---------- 選手一覧 ---------- */
+let racers = [], racersPeriod = "", racerByName = {};
+const CLASSES = ["A1","A2","B1","B2"];
+const normName = (n)=>String(n||"").replace(/[\s　]/g,"");
+function classBadge(c){ return c ? `<span class="cls cls-${esc(c)}">${esc(c)}</span>` : ""; }
+function racerLabel(name){
+  if(!name) return "―";
+  const r = racerByName[normName(name)];
+  return r ? `<span class="${r.c==="A1"?"a1":""}">${esc(name)}</span> ${classBadge(r.c)}` : esc(name);
+}
+async function loadRacers(){
+  try{
+    const res = await fetch("racers.json?v=4");
+    if(!res.ok) throw new Error(res.status);
+    const d = await res.json();
+    racers = d.racers || []; racersPeriod = d.period || "";
+  }catch(e){ racers = []; }
+  racerByName = {}; racers.forEach(r=>{ racerByName[normName(r.name)] = r; });
+  $("racerNames").innerHTML = racers.map(r=>`<option value="${esc(r.name)}">${esc(r.c)} ${esc(r.branch)}</option>`).join("");
+  opts($("rClass"), CLASSES, "すべて");
+  opts($("rBranch"), [...new Set(racers.map(r=>r.branch))].filter(Boolean), "すべて");
+  if(!$("racerView").classList.contains("hidden")) renderRacers();
+  if(!$("listView").classList.contains("hidden")) renderList();
+}
+function renderRacers(){
+  $("racerPeriod").textContent = racers.length ? `${racersPeriod}（${racers.length}人）・A1級の選手は赤文字` : "";
+  if(!racers.length){ $("racerCount").textContent=""; $("racerList").innerHTML = `<p class="muted center">選手データがまだありません。</p>`; return; }
+  const q = normName($("rSearch").value), c=$("rClass").value, b=$("rBranch").value;
+  const list = racers.filter(r=>(!c||r.c===c)&&(!b||r.branch===b)&&(!q||normName(r.name).includes(q)||normName(r.kana).includes(q)||String(r.no).startsWith(q)));
+  $("racerCount").textContent = `${list.length}人`;
+  const shown = list.slice(0, 300);
+  $("racerList").innerHTML = shown.map(r=>`
+    <div class="racer">
+      <div class="rno">${esc(r.no)}</div>
+      <div class="rname"><span class="${r.c==="A1"?"a1":""}">${esc(r.name)}</span><div class="muted">${esc(r.branch)}・${esc(r.age)}歳・勝率 ${esc(r.rate)}</div></div>
+      ${classBadge(r.c)}
+    </div>`).join("") + (list.length>shown.length?`<p class="muted center">ほか${list.length-shown.length}人（検索でしぼりこんでください）</p>`:"");
+}
+["rSearch","rClass","rBranch"].forEach(id=>$(id).addEventListener("input", renderRacers));
+
 /* ---------- 起動 ---------- */
+loadRacers();
 buildForm(); buildFilters();
