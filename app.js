@@ -21,12 +21,13 @@ function yen(n){ return n==null ? "―" : Number(n).toLocaleString("ja-JP")+"円
 
 /* ---------- 画面切り替え ---------- */
 function show(viewId){
-  ["authView","addView","listView","predView","statsView","racerView"].forEach(v=>$(v).classList.toggle("hidden", v!==viewId));
+  ["authView","addView","listView","predView","statsView","racerView","otherView"].forEach(v=>$(v).classList.toggle("hidden", v!==viewId));
   document.querySelectorAll(".tab").forEach(t=>t.classList.toggle("active", t.dataset.view===viewId));
   if(viewId==="listView") renderList();
   if(viewId==="statsView") renderStats();
   if(viewId==="racerView") renderRacers();
   if(viewId==="predView") renderPreds();
+  if(viewId==="otherView") renderVenues();
   window.scrollTo(0,0);
 }
 document.querySelectorAll(".tab").forEach(t=>t.addEventListener("click",()=>show(t.dataset.view)));
@@ -74,7 +75,7 @@ async function applySession(session){
     if(!localStorage.getItem("noAutoGuest")) return startGuest();
     show("authView"); return;
   }
-  const visible = ["addView","listView","predView","statsView","racerView"].some(v=>!$(v).classList.contains("hidden"));
+  const visible = ["addView","listView","predView","statsView","racerView","otherView"].some(v=>!$(v).classList.contains("hidden"));
   if(!visible) show("addView");
   await loadRaces();
 }
@@ -617,6 +618,55 @@ $("predList").addEventListener("click", async ev=>{
   }
   const head = ev.target.closest(".race-head");
   if(head) head.parentElement.classList.toggle("open");
+});
+
+/* ---------- その他：24場の特徴 ---------- */
+let venueFilter = "";
+function venueMine(name){
+  const rs = races.filter(r=>r.venue===name);
+  const withPay = rs.filter(r=>r.payout!=null);
+  const man = withPay.filter(r=>r.payout>=MAN).length;
+  let in1=0, inN=0;
+  rs.forEach(r=>{ const w=(r.entries||[]).find(e=>e.rank==="1"); if(w){ inN++; if(w.lane===1) in1++; } });
+  const ps = preds.filter(p=>p.venue===name).map(settle).filter(s=>s.done);
+  const cost = ps.reduce((a,s)=>a+s.cost,0), ret = ps.reduce((a,s)=>a+s.ret,0);
+  const pct = (a,b)=> b ? (a/b*100).toFixed(1)+"%" : "―";
+  return `<div class="summary mine">
+    <div class="stat"><b>${rs.length}</b><span>記録したレース</span></div>
+    <div class="stat"><b>${pct(man,withPay.length)}</b><span>万舟率</span></div>
+    <div class="stat"><b>${pct(in1,inN)}</b><span>1号艇1着率</span></div>
+    <div class="stat"><b>${ps.length}</b><span>結果ありの予想</span></div>
+    <div class="stat"><b>${pct(ps.filter(s=>s.hit).length, ps.length)}</b><span>予想の的中率</span></div>
+    <div class="stat"><b class="${cost&&ret>=cost?"plus":""}">${pct(ret,cost)}</b><span>予想の回収率</span></div>
+  </div>`;
+}
+function renderVenues(){
+  const list = (window.VENUE_INFO||[]).filter(v=>!venueFilter || v.water===venueFilter || v.tags.includes(venueFilter));
+  $("venueList").innerHTML = list.map(v=>`
+    <div class="race venue-card">
+      <div class="race-head">
+        <div>
+          <div class="race-title"><span class="vno">${esc(v.no)}</span>${esc(v.name)} <span class="muted">${esc(v.pref)}</span></div>
+          <div class="race-sub">${v.water?`<span class="badge water-${esc(v.water)}">${esc(v.water)}</span>`:""}${v.tags.map(t=>`<span class="badge tag-${esc(t)}">${esc(t)}</span>`).join("")}</div>
+        </div>
+        <div class="chev">›</div>
+      </div>
+      <div class="vfeat">${esc(v.feature)}</div>
+      <div class="race-body">
+        <p class="vtip">💡 <b>狙い方：</b>${esc(v.tip)}</p>
+        <h3>自分の成績（${esc(v.name)}）</h3>
+        ${venueMine(v.name)}
+      </div>
+    </div>`).join("") || `<p class="card muted center">あてはまる場がありません</p>`;
+}
+document.querySelector(".vfilter").addEventListener("click", ev=>{
+  const c = ev.target.closest("[data-vf]"); if(!c) return;
+  venueFilter = c.dataset.vf;
+  document.querySelectorAll(".vfilter .chip").forEach(x=>x.classList.toggle("on", x===c));
+  renderVenues();
+});
+$("venueList").addEventListener("click", ev=>{
+  const card = ev.target.closest(".venue-card"); if(card) card.classList.toggle("open");
 });
 
 /* ---------- 起動 ---------- */

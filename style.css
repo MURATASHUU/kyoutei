@@ -154,3 +154,20 @@ div.rmain{cursor:default}
 .brk td,.brk th{padding:6px 3px;text-align:right}
 .brk td:first-child,.brk th:first-child{text-align:left}
 .rate-plus{color:#188038;font-weight:800}.rate-minus{color:var(--red);font-weight:700}
+/* その他：24場 */
+.tab span{font-size:10px;white-space:nowrap}
+.tab{font-size:17px}
+.vfilter{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:1px solid var(--blue);background:#fff;color:var(--blue);border-radius:999px;padding:8px 14px;font-size:14px;min-height:40px}
+.chip.on{background:var(--blue);color:#fff}
+.venue-card{cursor:pointer}
+.vno{display:inline-block;font-size:12px;color:#fff;background:var(--navy);border-radius:6px;padding:1px 6px;margin-right:6px;vertical-align:2px}
+.vfeat{padding:0 14px 12px;font-size:14px;line-height:1.6}
+.venue-card .race-body{border-top:1px dashed var(--line)}
+.venue-card.open .chev{transform:rotate(90deg)}
+.chev{transition:transform .15s}
+.vtip{background:#fff8e1;border-radius:10px;padding:10px;font-size:14px;line-height:1.6;margin:4px 0}
+.badge.water-海水{background:#d7ecff;color:#0a3d91}.badge.water-淡水{background:#e3f7ea;color:#1b6b3a}.badge.water-汽水{background:#efe6ff;color:#5b3aa0}
+.badge.tag-ナイター{background:#1b2440;color:#ffd54f}.badge.tag-モーニング{background:#fff1c1;color:#8a5a00}
+.mine .stat b{font-size:16px}
+.note{max-width:640px;margin:8px auto 0;padding:0 12px;font-size:12px}

@@ -10,7 +10,7 @@
   <link rel="apple-touch-icon" href="icons/icon-192.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="競艇道場">
-  <link rel="stylesheet" href="style.css?v=12">
+  <link rel="stylesheet" href="style.css?v=13">
 </head>
 <body>
   <header class="topbar">
@@ -134,6 +134,24 @@
     <div id="racerList" class="card racer-list"></div>
   </main>
 
+  <!-- その他：24場の特徴 -->
+  <main id="otherView" class="view hidden">
+    <section class="card">
+      <h2>24場の特徴</h2>
+      <p class="muted">全国24のレース場の特徴と狙い方の目安です。場の名前を押すと、自分の記録・予想の成績も見られます。</p>
+      <div class="vfilter">
+        <button type="button" class="chip on" data-vf="">すべて</button>
+        <button type="button" class="chip" data-vf="ナイター">ナイター</button>
+        <button type="button" class="chip" data-vf="モーニング">モーニング</button>
+        <button type="button" class="chip" data-vf="海水">海水</button>
+        <button type="button" class="chip" data-vf="淡水">淡水</button>
+        <button type="button" class="chip" data-vf="汽水">汽水</button>
+      </div>
+    </section>
+    <div id="venueList"></div>
+    <p class="muted center note">※ 一般的な傾向の目安です。開催の形（ナイターなど）や水面の状態は変わることがあるので、最新の情報は公式サイトで確認してください。</p>
+  </main>
+
   <!-- 選手の詳しい情報 -->
   <div id="racerSheet" class="sheet-bg hidden">
     <div class="sheet">
@@ -148,10 +166,12 @@
     <button data-view="predView" class="tab">🎯<span>予想</span></button>
     <button data-view="statsView" class="tab">📊<span>万舟率</span></button>
     <button data-view="racerView" class="tab">👤<span>選手</span></button>
+    <button data-view="otherView" class="tab">📖<span>その他</span></button>
   </nav>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="config.js?v=1"></script>
-  <script src="app.js?v=12"></script>
+  <script src="venues.js?v=13"></script>
+  <script src="app.js?v=13"></script>
 </body>
 </html>
