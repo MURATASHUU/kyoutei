@@ -123,3 +123,5 @@ div.rmain{cursor:default}
 .sheet-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;font-size:20px;font-weight:700}
 .sheet-head .muted{font-weight:400;margin-top:4px}
 .sheet-close{width:44px;height:44px;border:none;border-radius:50%;background:var(--sky);color:var(--navy);font-size:18px;flex-shrink:0}
+.lady{display:inline-flex;align-items:center;justify-content:center;width:1.25em;height:1.25em;margin-right:3px;
+  border-radius:50%;background:#ff5fa2;color:#fff;font-size:.8em;font-weight:800;vertical-align:.1em}

@@ -10,7 +10,7 @@
   <link rel="apple-touch-icon" href="icons/icon-192.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="競艇道場">
-  <link rel="stylesheet" href="style.css?v=7">
+  <link rel="stylesheet" href="style.css?v=8">
 </head>
 <body>
   <header class="topbar">
@@ -94,6 +94,7 @@
         <label>支部<select id="rBranch"></select></label>
       </div>
       <label class="check"><input id="rFav" type="checkbox"> <span>★ お気に入りだけ表示（<span id="favCount">0</span>/100人）</span></label>
+      <label class="check"><input id="rLady" type="checkbox"> <span><span class="lady">♡</span> 女子選手だけ表示</span></label>
     </section>
     <p id="racerCount" class="muted center"></p>
     <div id="racerList" class="card racer-list"></div>
@@ -116,6 +117,6 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="config.js?v=1"></script>
-  <script src="app.js?v=7"></script>
+  <script src="app.js?v=8"></script>
 </body>
 </html>

@@ -253,11 +253,12 @@ const FAV_MAX = 100;
 let racers = [], racersPeriod = "", racerByName = {};
 const CLASSES = ["A1","A2","B1","B2"];
 const normName = (n)=>String(n||"").replace(/[\s　]/g,"");
+function ladyMark(r){ return r && r.sex==="女" ? `<span class="lady" title="女子選手">♡</span>` : ""; }
 function classBadge(c){ return c ? `<span class="cls cls-${esc(c)}">${esc(c)}</span>` : ""; }
 function racerLabel(name){
   if(!name) return "―";
   const r = racerByName[normName(name)];
-  return r ? `${favs.has(r.no)?`<span class="favmark">★</span>`:""}<span class="${r.c==="A1"?"a1":""}">${esc(name)}</span> ${classBadge(r.c)}` : esc(name);
+  return r ? `${favs.has(r.no)?`<span class="favmark">★</span>`:""}${ladyMark(r)}<span class="${r.c==="A1"?"a1":""}">${esc(name)}</span> ${classBadge(r.c)}` : esc(name);
 }
 async function loadRacers(){
   try{
@@ -274,11 +275,11 @@ async function loadRacers(){
   if(!$("listView").classList.contains("hidden")) renderList();
 }
 function renderRacers(){
-  $("racerPeriod").textContent = racers.length ? `${racersPeriod}（${racers.length}人）・A1級の選手は赤文字` : "";
+  $("racerPeriod").innerHTML = racers.length ? `${esc(racersPeriod)}（${racers.length}人）・A1級は赤文字・女子選手は<span class="lady">♡</span>` : "";
   if(!racers.length){ $("racerCount").textContent=""; $("racerList").innerHTML = `<p class="muted center">選手データがまだありません。</p>`; return; }
   $("favCount").textContent = favs.size;
-  const q = normName($("rSearch").value), c=$("rClass").value, b=$("rBranch").value, fo=$("rFav").checked;
-  const list = racers.filter(r=>(!fo||favs.has(r.no))&&(!c||r.c===c)&&(!b||r.branch===b)&&(!q||normName(r.name).includes(q)||normName(r.kana).includes(q)||String(r.no).startsWith(q)));
+  const q = normName($("rSearch").value), c=$("rClass").value, b=$("rBranch").value, fo=$("rFav").checked, lo=$("rLady").checked;
+  const list = racers.filter(r=>(!fo||favs.has(r.no))&&(!lo||r.sex==="女")&&(!c||r.c===c)&&(!b||r.branch===b)&&(!q||normName(r.name).includes(q)||normName(r.kana).includes(q)||String(r.no).startsWith(q)));
   $("racerCount").textContent = `${list.length}人`;
   const missing = fo ? [...favs].filter(no=>!racers.some(r=>r.no===no)) : [];
   if(fo && !list.length && !missing.length){ $("racerList").innerHTML = `<p class="muted center">お気に入りはまだいません。☆を押すと登録できます。</p>`; return; }
@@ -287,7 +288,7 @@ function renderRacers(){
     <div class="racer">
       <button type="button" class="rmain" data-racer="${esc(r.no)}" onclick="openRacer(this.dataset.racer)">
         <span class="rno">${esc(r.no)}</span>
-        <span class="rname"><span class="${r.c==="A1"?"a1":""}">${esc(r.name)}</span><span class="muted rsub">${esc(r.branch)}・${esc(r.age)}歳・勝率 ${esc(r.rate)}</span></span>
+        <span class="rname">${ladyMark(r)}<span class="${r.c==="A1"?"a1":""}">${esc(r.name)}</span><span class="muted rsub">${esc(r.branch)}・${esc(r.age)}歳・勝率 ${esc(r.rate)}</span></span>
         ${classBadge(r.c)}<span class="chev">›</span>
       </button>
       <button class="fav ${favs.has(r.no)?"on":""}" data-fav="${esc(r.no)}" aria-label="お気に入り">${favs.has(r.no)?"★":"☆"}</button>
@@ -297,7 +298,7 @@ function renderRacers(){
       <button class="fav on" data-fav="${esc(no)}" aria-label="お気に入り">★</button>
     </div>`).join("") + (list.length>shown.length?`<p class="muted center">ほか${list.length-shown.length}人（検索でしぼりこんでください）</p>`:"");
 }
-["rSearch","rClass","rBranch","rFav"].forEach(id=>$(id).addEventListener("input", renderRacers));
+["rSearch","rClass","rBranch","rFav","rLady"].forEach(id=>$(id).addEventListener("input", renderRacers));
 let favBusy = false;
 $("racerList").addEventListener("click", async (ev)=>{
   const btn = ev.target.closest("[data-fav]");
@@ -330,7 +331,7 @@ function openRacer(no){
   const starts = hist.filter(h=>/^[1-6]$/.test(h.e.rank));
   const cnt = (n)=>starts.filter(h=>Number(h.e.rank)<=n).length;
   const pct = (a)=> starts.length ? (a/starts.length*100).toFixed(1)+"%" : "―";
-  $("sheetTitle").innerHTML = `${favs.has(r.no)?`<span class="favmark">★</span>`:""}<span class="${r.c==="A1"?"a1":""}">${esc(r.name)}</span> ${classBadge(r.c)}
+  $("sheetTitle").innerHTML = `${favs.has(r.no)?`<span class="favmark">★</span>`:""}${ladyMark(r)}<span class="${r.c==="A1"?"a1":""}">${esc(r.name)}</span> ${classBadge(r.c)}
     <div class="muted">${esc(r.no)}・${esc(r.kana)}・${esc(r.branch)}・${esc(r.age)}歳・勝率 ${esc(r.rate)}</div>`;
   $("sheetBody").innerHTML = `
     <h3>自分の記録での成績</h3>
