@@ -72,3 +72,37 @@ end $$;
 drop trigger if exists favorites_limit_trg on public.favorites;
 create trigger favorites_limit_trg before insert on public.favorites
   for each row execute function public.favorites_limit();
+
+-- エアー予想
+create table if not exists public.predictions (
+  id          uuid primary key default gen_random_uuid(),
+  user_id     uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  race_date   date not null,
+  venue       text not null,
+  race_no     int  not null check (race_no between 1 and 12),
+  bets        jsonb not null default '[]'::jsonb,
+  result      text,
+  payouts     jsonb not null default '{}'::jsonb,
+  memo        text,
+  created_at  timestamptz not null default now()
+);
+
+create index if not exists predictions_user_date_idx on public.predictions (user_id, race_date desc);
+
+alter table public.predictions enable row level security;
+
+drop policy if exists "predictions_select_own" on public.predictions;
+drop policy if exists "predictions_insert_own" on public.predictions;
+drop policy if exists "predictions_update_own" on public.predictions;
+drop policy if exists "predictions_delete_own" on public.predictions;
+
+create policy "predictions_select_own" on public.predictions
+  for select using (user_id = auth.uid());
+create policy "predictions_insert_own" on public.predictions
+  for insert with check (user_id = auth.uid());
+create policy "predictions_update_own" on public.predictions
+  for update using (user_id = auth.uid()) with check (user_id = auth.uid());
+create policy "predictions_delete_own" on public.predictions
+  for delete using (user_id = auth.uid());
+
+grant select, insert, update, delete on public.predictions to authenticated;

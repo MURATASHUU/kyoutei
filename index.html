@@ -10,7 +10,7 @@
   <link rel="apple-touch-icon" href="icons/icon-192.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="競艇道場">
-  <link rel="stylesheet" href="style.css?v=8">
+  <link rel="stylesheet" href="style.css?v=11">
 </head>
 <body>
   <header class="topbar">
@@ -83,6 +83,34 @@
     </section>
   </main>
 
+  <!-- エアー予想 -->
+  <main id="predView" class="view hidden">
+    <section class="card">
+      <h2>エアー予想の成績</h2>
+      <div id="predSummary" class="summary"></div>
+    </section>
+    <form id="predForm" class="card">
+      <h2>エアー予想を立てる</h2>
+      <p class="muted">お金は使いません。買い目と金額を決めて、あとで結果を入れると的中と回収率がわかります。</p>
+      <div class="grid2">
+        <label>日付<input id="pDate" type="date" required></label>
+        <label>レース<select id="pRaceNo"></select></label>
+      </div>
+      <label>レース場<select id="pVenue"></select></label>
+      <h3>買い目</h3>
+      <label>券種<select id="pType"></select></label>
+      <div id="pPicker"></div>
+      <label>金額（円）<input id="pAmount" type="number" inputmode="numeric" min="100" step="100" value="100"></label>
+      <button type="button" id="pAddBet" class="btn btn-outline">＋ この買い目を追加</button>
+      <div id="pBets" class="bets"></div>
+      <label>メモ（任意）<textarea id="pMemo" rows="2" placeholder="例：1号艇のモーターが良い"></textarea></label>
+      <button type="submit" class="btn">予想を保存する</button>
+      <p id="predMsg" class="msg"></p>
+    </form>
+    <h3 class="list-h">予想の一覧</h3>
+    <div id="predList"></div>
+  </main>
+
   <!-- 選手一覧 -->
   <main id="racerView" class="view hidden">
     <section class="card filters">
@@ -111,12 +139,13 @@
   <nav id="tabbar" class="tabbar hidden">
     <button data-view="addView" class="tab active">✍️<span>記録する</span></button>
     <button data-view="listView" class="tab">📋<span>一覧</span></button>
+    <button data-view="predView" class="tab">🎯<span>予想</span></button>
     <button data-view="statsView" class="tab">📊<span>万舟率</span></button>
     <button data-view="racerView" class="tab">👤<span>選手</span></button>
   </nav>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="config.js?v=1"></script>
-  <script src="app.js?v=9"></script>
+  <script src="app.js?v=10"></script>
 </body>
 </html>
