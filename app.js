@@ -270,7 +270,9 @@ async function loadRacers(){
   racerByName = {}; racers.forEach(r=>{ racerByName[normName(r.name)] = r; });
   $("racerNames").innerHTML = racers.map(r=>`<option value="${esc(r.name)}">${esc(r.c)} ${esc(r.branch)}</option>`).join("");
   opts($("rClass"), CLASSES, "すべて");
-  opts($("rBranch"), [...new Set(racers.map(r=>r.branch))].filter(Boolean), "すべて");
+  const BRANCH_ORDER = ["群馬","埼玉","東京","静岡","愛知","三重","福井","滋賀","大阪","兵庫","徳島","香川","岡山","広島","山口","福岡","佐賀","長崎"];
+  const bi = (b)=>{ const i=BRANCH_ORDER.indexOf(b); return i<0?99:i; };
+  opts($("rBranch"), [...new Set(racers.map(r=>r.branch))].filter(Boolean).sort((a,b)=>bi(a)-bi(b)), "すべて");
   if(!$("racerView").classList.contains("hidden")) renderRacers();
   if(!$("listView").classList.contains("hidden")) renderList();
 }
