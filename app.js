@@ -160,6 +160,7 @@ async function loadRaces(){
   const { data, error } = await sb.from("races").select("*").order("race_date",{ascending:false}).limit(5000);
   if(error){ console.error(error); return; }
   races = data||[]; sortRaces();
+  renderCard(); renderPicker();
   if(!$("listView").classList.contains("hidden")) renderList();
   if(!$("statsView").classList.contains("hidden")) renderStats();
 }
@@ -200,12 +201,15 @@ function renderList(){
         ${es.map(e=>`<tr><td><span class="lane l${e.lane}">${e.lane}</span></td><td>${racerLabel(e.name)}<div class="muted">${e.motor?"No."+esc(e.motor):""}</div></td><td>${esc(e.st||"―")}</td><td class="mrate">${(e.m2||e.m3)?pctTxt(e.m2)+"<br>"+pctTxt(e.m3):"―"}</td><td><b>${esc(e.rank||"―")}</b></td></tr>`).join("")}
         </table>
         ${r.memo?`<p class="muted">メモ：${esc(r.memo)}</p>`:""}
+        <button class="btn btn-outline" data-predict="${r.id}">🎯 この出走表で予想する</button>
         <button class="btn-del" data-del="${r.id}">この記録を削除</button>
       </div>
     </div>`;
   }).join("");
 }
 $("raceList").addEventListener("click", async (ev)=>{
+  const pr = ev.target.closest("[data-predict]");
+  if(pr) return predictFrom(pr.dataset.predict);
   const del = ev.target.closest("[data-del]");
   if(del){
     if(!confirm("この記録を削除しますか？")) return;
@@ -367,7 +371,7 @@ $("racerSheet").addEventListener("click", ev=>{ if(ev.target.id==="racerSheet") 
 /* ---------- エアー予想 ---------- */
 const BET_TYPES = { "3連単":3, "3連複":3, "2連単":2, "2連複":2, "単勝":1 };
 const ORDERED = { "3連単":true, "2連単":true, "単勝":true };
-let preds = [], pPick = [], pBets = [];
+let preds = [], pBets = [];
 const comboText = (t, c)=> c.join(ORDERED[t] ? "-" : "=");
 
 function buildPredForm(){
@@ -376,34 +380,95 @@ function buildPredForm(){
   [...$("pRaceNo").options].forEach(o=>o.textContent=o.value+"R");
   opts($("pType"), Object.keys(BET_TYPES));
   $("pDate").value = today();
-  $("pType").addEventListener("change", ()=>{ pPick=[]; renderPicker(); });
-  renderPicker(); renderBets();
+  opts($("pMode"), MODES);
+  $("pType").addEventListener("change", ()=>{ pSel=[]; renderPicker(); });
+  ["pDate","pVenue","pRaceNo"].forEach(id=>$(id).addEventListener("change", ()=>{ renderCard(); renderPicker(); }));
+  renderCard(); renderPicker(); renderBets();
+}
+// 記録した出走表があれば、予想フォームに表示する
+function cardRace(){ return races.find(r=>r.race_date===$("pDate").value && r.venue===$("pVenue").value && r.race_no===Number($("pRaceNo").value)); }
+function renderCard(){
+  const r = cardRace();
+  const es = (r?.entries||[]).filter(e=>e.name||e.st||e.motor);
+  if(!r || !es.length){ $("pCard").innerHTML = ""; return; }
+  $("pCard").innerHTML = `<h3>出走表（記録から）</h3>
+    <table class="rtable"><tr><th>枠</th><th>選手名</th><th>展示ST</th><th>モーター<br>2連率</th></tr>
+    ${(r.entries||[]).map(e=>`<tr><td><span class="lane l${e.lane}">${e.lane}</span></td><td>${racerLabel(e.name)}</td><td>${esc(e.st||"―")}</td><td class="mrate">${(e.motor||e.m2)?(e.motor?"No."+esc(e.motor):"―")+"<br>"+pctTxt(e.m2):"―"}</td></tr>`).join("")}
+    </table>`;
+}
+function entryHint(){
+  const r = cardRace(); if(!r) return "";
+  const names = (r.entries||[]).filter(e=>e.name).map(e=>`<span class="hint"><span class="lane l${e.lane} mini">${e.lane}</span>${esc(e.name)}</span>`);
+  return names.length ? `<div class="hints">${names.join("")}</div>` : "";
+}
+// 一覧の記録から予想へ
+function predictFrom(id){
+  const r = races.find(x=>x.id===id); if(!r) return;
+  $("pDate").value = r.race_date; $("pVenue").value = r.venue; $("pRaceNo").value = String(r.race_no);
+  show("predView"); renderCard(); renderPicker();
+  $("pCard").scrollIntoView({behavior:"smooth", block:"start"});
+}
+const MODES = ["通常・フォーメーション","ボックス","流し（軸を1着/1艇に固定）"];
+// pSel: 行ごとにえらんだ艇（Set）
+let pSel = [];
+function pickerRows(){
+  const t=$("pType").value, n=BET_TYPES[t], m=$("pMode").selectedIndex;
+  if(n===1 || m===0) return ORDERED[t] ? ["1着","2着","3着"].slice(0,n) : Array.from({length:n},(_,i)=>`${i+1}艇目`);
+  if(m===1) return ["えらぶ艇"];
+  return ["軸", "相手"];
 }
 function renderPicker(){
-  const t = $("pType").value, n = BET_TYPES[t];
-  const labels = ORDERED[t] ? ["1着","2着","3着"].slice(0,n) : Array.from({length:n},(_,i)=>`${i+1}艇目`);
-  $("pPicker").innerHTML = labels.map((lab,i)=>`
+  const rows = pickerRows();
+  while(pSel.length<rows.length) pSel.push(new Set());
+  $("pPicker").innerHTML = rows.map((lab,i)=>`
     <div class="pick-row"><span class="pick-lab">${lab}</span>
-      ${[1,2,3,4,5,6].map(l=>`<button type="button" class="lane l${l} pick ${pPick[i]===l?"sel":""}" data-pos="${i}" data-lane="${l}">${l}</button>`).join("")}
-    </div>`).join("");
+      ${[1,2,3,4,5,6].map(l=>`<button type="button" class="lane l${l} pick ${pSel[i].has(l)?"sel":""}" data-pos="${i}" data-lane="${l}">${l}</button>`).join("")}
+    </div>`).join("") + entryHint();
+  const combos = genCombos();
+  $("pPoints").textContent = combos.length ? `${combos.length}点` : "";
+}
+function perms(arr, k){ if(k===0) return [[]]; const out=[]; arr.forEach((v,i)=>perms(arr.filter((_,j)=>j!==i),k-1).forEach(p=>out.push([v,...p]))); return out; }
+function combs(arr, k){ if(k===0) return [[]]; if(arr.length<k) return []; const [h,...r]=arr; return [...combs(r,k-1).map(c=>[h,...c]), ...combs(r,k)]; }
+function genCombos(){
+  const t=$("pType").value, n=BET_TYPES[t], m=$("pMode").selectedIndex, rows=pickerRows();
+  const sets = rows.map((_,i)=>[...(pSel[i]||[])].sort((a,b)=>a-b));
+  let list = [];
+  if(n===1 || m===0){
+    const prod = sets.reduce((acc,s)=>acc.flatMap(a=>s.map(v=>[...a,v])), [[]]);
+    list = prod.filter(c=>new Set(c).size===c.length);
+  } else if(m===1){
+    list = ORDERED[t] ? perms(sets[0], n) : combs(sets[0], n);
+  } else {
+    const axis = sets[0], partners = sets[1].filter(v=>!axis.includes(v));
+    if(axis.length!==1) return [];
+    list = (ORDERED[t] ? perms(partners, n-1) : combs(partners, n-1)).map(c=>[axis[0],...c]);
+  }
+  if(!ORDERED[t]) list = list.map(c=>[...c].sort((a,b)=>a-b));
+  const seen = new Set();
+  return list.filter(c=>{ const k=c.join(); if(seen.has(k)) return false; seen.add(k); return true; });
 }
 $("pPicker").addEventListener("click", ev=>{
   const b = ev.target.closest("[data-lane]"); if(!b) return;
   const i = Number(b.dataset.pos), l = Number(b.dataset.lane);
-  pPick = pPick.map((v,j)=> (j!==i && v===l) ? undefined : v); // 同じ艇は1か所だけ
-  pPick[i] = pPick[i]===l ? undefined : l;
+  const m = $("pMode").selectedIndex, n = BET_TYPES[$("pType").value];
+  const single = m===2 && n>1 && i===0; // 軸は1艇だけ
+  if(pSel[i].has(l)) pSel[i].delete(l);
+  else { if(single) pSel[i].clear(); pSel[i].add(l); }
   renderPicker();
 });
+$("pMode").addEventListener("change", ()=>{ pSel=[]; renderPicker(); });
 $("pAddBet").onclick = ()=>{
-  const t = $("pType").value, n = BET_TYPES[t];
-  const c = pPick.slice(0,n);
-  if(c.length<n || c.some(v=>!v)) return msg($("predMsg"), `${t}は${n}艇えらんでください`, "err");
+  const t = $("pType").value;
+  const combos = genCombos();
+  if(!combos.length) return msg($("predMsg"), "艇をえらんでください（同じ艇だけの組み合わせは作れません）", "err");
   const amount = Number($("pAmount").value);
   if(!(amount>=100) || amount%100) return msg($("predMsg"), "金額は100円単位で入れてください", "err");
-  const combo = ORDERED[t] ? c : [...c].sort((a,b)=>a-b);
-  const same = pBets.find(b=>b.type===t && comboText(t,b.combo)===comboText(t,combo));
-  if(same) same.amount += amount; else pBets.push({ type:t, combo, amount });
-  pPick = []; renderPicker(); renderBets(); msg($("predMsg"), "");
+  if(pBets.length + combos.length > 300) return msg($("predMsg"), "1つの予想は300点までです", "err");
+  combos.forEach(combo=>{
+    const same = pBets.find(b=>b.type===t && comboText(t,b.combo)===comboText(t,combo));
+    if(same) same.amount += amount; else pBets.push({ type:t, combo, amount });
+  });
+  pSel = []; renderPicker(); renderBets(); msg($("predMsg"), `${combos.length}点を追加しました`, "ok");
 };
 function renderBets(){
   const total = pBets.reduce((a,b)=>a+b.amount,0);
@@ -463,6 +528,7 @@ function renderPreds(){
     <div class="stat"><b>${yen(cost)}</b><span>エアー投資</span></div>
     <div class="stat"><b>${yen(ret)}</b><span>エアー払戻</span></div>
     <div class="stat"><b class="${ret-cost>=0?"plus":"minus"}">${(ret-cost>=0?"+":"")+(ret-cost).toLocaleString("ja-JP")}円</b><span>収支</span></div>`;
+  renderBreak(done);
   if(!preds.length){ $("predList").innerHTML = `<div class="card center muted">まだ予想がありません</div>`; return; }
   $("predList").innerHTML = preds.map(p=>{
     const s = settle(p);
@@ -490,6 +556,27 @@ function renderPreds(){
     </div>`;
   }).join("");
   document.querySelectorAll(".pred").forEach(el=>updatePayInputs(el));
+}
+function renderBreak(done){
+  if(!done.length){ $("predBreak").innerHTML = ""; return; }
+  const byV = {}, byT = {};
+  done.forEach(({p,s})=>{
+    const v = byV[p.venue] ||= { k:p.venue, n:0, hit:0, cost:0, ret:0 };
+    v.n++; v.cost+=s.cost; v.ret+=s.ret; if(s.hit) v.hit++;
+    const res = p.result.split("-").map(Number), pay = p.payouts||{};
+    (p.bets||[]).forEach(b=>{
+      const t = byT[b.type] ||= { k:b.type, n:0, hit:0, cost:0, ret:0 };
+      t.n++; t.cost+=b.amount;
+      if(isHit(b,res)){ t.hit++; t.ret += Math.round(b.amount/100*(Number(pay[b.type])||0)); }
+    });
+  });
+  const table = (title, unit, rows)=>`
+    <h3>${title}</h3>
+    <table class="rtable brk"><tr><th></th><th>${unit}</th><th>的中</th><th>投資</th><th>払戻</th><th>回収率</th></tr>
+    ${rows.sort((a,b)=>b.ret/b.cost-a.ret/a.cost).map(r=>{ const rate=r.cost?r.ret/r.cost*100:0; return `<tr><td><b>${esc(r.k)}</b></td><td>${r.n}</td><td>${r.hit}</td><td>${r.cost.toLocaleString("ja-JP")}</td><td>${r.ret.toLocaleString("ja-JP")}</td><td class="${rate>=100?"rate-plus":"rate-minus"}">${rate.toFixed(1)}%</td></tr>`; }).join("")}
+    </table>`;
+  $("predBreak").innerHTML = table("場ごとの回収率","予想", Object.values(byV)) + table("券種ごとの回収率","点数", Object.values(byT))
+    + `<p class="muted">金額の単位は円です。回収率100%以上は緑で表示します。</p>`;
 }
 // 当たっている券種だけ、配当（100円あたり）の入力欄を出す
 function updatePayInputs(el){

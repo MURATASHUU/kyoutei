@@ -10,7 +10,7 @@
   <link rel="apple-touch-icon" href="icons/icon-192.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="競艇道場">
-  <link rel="stylesheet" href="style.css?v=11">
+  <link rel="stylesheet" href="style.css?v=12">
 </head>
 <body>
   <header class="topbar">
@@ -88,6 +88,7 @@
     <section class="card">
       <h2>エアー予想の成績</h2>
       <div id="predSummary" class="summary"></div>
+      <div id="predBreak"></div>
     </section>
     <form id="predForm" class="card">
       <h2>エアー予想を立てる</h2>
@@ -97,10 +98,15 @@
         <label>レース<select id="pRaceNo"></select></label>
       </div>
       <label>レース場<select id="pVenue"></select></label>
+      <div id="pCard"></div>
       <h3>買い目</h3>
-      <label>券種<select id="pType"></select></label>
+      <div class="grid2">
+        <label>券種<select id="pType"></select></label>
+        <label>買い方<select id="pMode"></select></label>
+      </div>
       <div id="pPicker"></div>
-      <label>金額（円）<input id="pAmount" type="number" inputmode="numeric" min="100" step="100" value="100"></label>
+      <p id="pPoints" class="points"></p>
+      <label>1点あたりの金額（円）<input id="pAmount" type="number" inputmode="numeric" min="100" step="100" value="100"></label>
       <button type="button" id="pAddBet" class="btn btn-outline">＋ この買い目を追加</button>
       <div id="pBets" class="bets"></div>
       <label>メモ（任意）<textarea id="pMemo" rows="2" placeholder="例：1号艇のモーターが良い"></textarea></label>
@@ -146,6 +152,6 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="config.js?v=1"></script>
-  <script src="app.js?v=10"></script>
+  <script src="app.js?v=12"></script>
 </body>
 </html>

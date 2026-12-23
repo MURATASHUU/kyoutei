@@ -145,3 +145,12 @@ div.rmain{cursor:default}
 .settle h3{margin-top:14px}
 .stat b.plus{color:#188038}.stat b.minus{color:var(--red)}
 .summary .stat b{font-size:17px;white-space:nowrap}
+.points{font-weight:800;color:var(--navy);text-align:right;margin:0 0 6px;min-height:1.2em}
+.hints{display:flex;flex-wrap:wrap;gap:6px 10px;margin:0 0 10px;font-size:13px}
+.hint{display:inline-flex;align-items:center;gap:4px}
+.lane.mini{width:20px;height:20px;font-size:12px;border-radius:5px}
+#pCard .rtable{margin-bottom:6px}
+.brk{font-size:13px}
+.brk td,.brk th{padding:6px 3px;text-align:right}
+.brk td:first-child,.brk th:first-child{text-align:left}
+.rate-plus{color:#188038;font-weight:800}.rate-minus{color:var(--red);font-weight:700}
