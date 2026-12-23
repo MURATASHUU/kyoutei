@@ -284,15 +284,16 @@ function renderRacers(){
   if(fo && !list.length && !missing.length){ $("racerList").innerHTML = `<p class="muted center">お気に入りはまだいません。☆を押すと登録できます。</p>`; return; }
   const shown = list.slice(0, 300);
   $("racerList").innerHTML = shown.map(r=>`
-    <div class="racer" data-racer="${esc(r.no)}">
-      <div class="rno">${esc(r.no)}</div>
-      <div class="rname"><span class="${r.c==="A1"?"a1":""}">${esc(r.name)}</span><div class="muted">${esc(r.branch)}・${esc(r.age)}歳・勝率 ${esc(r.rate)}</div></div>
-      ${classBadge(r.c)}
+    <div class="racer">
+      <button type="button" class="rmain" data-racer="${esc(r.no)}" onclick="openRacer(this.dataset.racer)">
+        <span class="rno">${esc(r.no)}</span>
+        <span class="rname"><span class="${r.c==="A1"?"a1":""}">${esc(r.name)}</span><span class="muted rsub">${esc(r.branch)}・${esc(r.age)}歳・勝率 ${esc(r.rate)}</span></span>
+        ${classBadge(r.c)}<span class="chev">›</span>
+      </button>
       <button class="fav ${favs.has(r.no)?"on":""}" data-fav="${esc(r.no)}" aria-label="お気に入り">${favs.has(r.no)?"★":"☆"}</button>
     </div>`).join("") + missing.map(no=>`
     <div class="racer">
-      <div class="rno">${esc(no)}</div>
-      <div class="rname muted">今期の名簿にいない選手（引退など）</div><span></span>
+      <div class="rmain"><span class="rno">${esc(no)}</span><span class="rname muted">今期の名簿にいない選手（引退など）</span></div>
       <button class="fav on" data-fav="${esc(no)}" aria-label="お気に入り">★</button>
     </div>`).join("") + (list.length>shown.length?`<p class="muted center">ほか${list.length-shown.length}人（検索でしぼりこんでください）</p>`:"");
 }
@@ -300,7 +301,7 @@ function renderRacers(){
 let favBusy = false;
 $("racerList").addEventListener("click", async (ev)=>{
   const btn = ev.target.closest("[data-fav]");
-  if(!btn){ const row = ev.target.closest("[data-racer]"); if(row) openRacer(row.dataset.racer); return; }
+  if(!btn) return;
   if(favBusy) return;
   const no = btn.dataset.fav;
   favBusy = true;
@@ -320,6 +321,7 @@ $("racerList").addEventListener("click", async (ev)=>{
 });
 
 /* ---------- 選手の履歴 ---------- */
+window.openRacer = openRacer;
 function openRacer(no){
   const r = racers.find(x=>x.no===no); if(!r) return;
   const key = normName(r.name);

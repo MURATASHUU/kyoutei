@@ -101,7 +101,7 @@ label.check input{width:24px;height:24px;min-height:0;margin:0}
 .cls-B1{background:var(--sky);color:var(--navy)}
 .cls-B2{background:#fff;color:var(--muted)}
 .racer-list{padding:4px 14px}
-.racer{display:grid;grid-template-columns:44px 1fr auto 44px;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.racer{display:grid;grid-template-columns:1fr 44px;gap:4px;align-items:center;padding:4px 0;border-bottom:1px solid var(--line)}
 .racer:last-child{border-bottom:none}
 .rno{font-size:14px;color:var(--muted);font-variant-numeric:tabular-nums}
 .rname{font-size:17px}
@@ -109,8 +109,13 @@ label.check input{width:24px;height:24px;min-height:0;margin:0}
 .fav{width:44px;height:44px;border:none;background:none;font-size:26px;color:#b8c6dc;cursor:pointer;padding:0}
 .fav.on{color:var(--gold)}
 .favmark{color:var(--gold);margin-right:2px}
-.racer[data-racer]{cursor:pointer}
-.racer[data-racer]:active{background:var(--sky)}
+.rmain{display:grid;grid-template-columns:44px 1fr auto 14px;gap:10px;align-items:center;width:100%;min-height:56px;
+  padding:6px 4px;border:none;background:none;text-align:left;font:inherit;color:inherit;cursor:pointer;border-radius:10px;
+  -webkit-tap-highlight-color:rgba(30,111,217,.15)}
+.rmain:active{background:var(--sky)}
+.rsub{display:block;font-size:12px}
+.chev{color:#b8c6dc;font-size:22px;line-height:1}
+div.rmain{cursor:default}
 /* 選手の詳しい情報 */
 .sheet-bg{position:fixed;inset:0;background:rgba(10,30,70,.45);z-index:30;display:flex;align-items:flex-end;justify-content:center}
 .sheet{background:#fff;width:100%;max-width:640px;max-height:88vh;overflow:auto;border-radius:18px 18px 0 0;
