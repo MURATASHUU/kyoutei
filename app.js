@@ -154,6 +154,7 @@ async function loadFavs(){
   favs = new Set((data||[]).map(f=>f.racer_no));
   $("favCount").textContent = favs.size;
   if(!$("racerView").classList.contains("hidden")) renderRacers();
+  if(!$("statsView").classList.contains("hidden")) renderStats();
   if(!$("listView").classList.contains("hidden")) renderList();
 }
 async function loadRaces(){
@@ -233,7 +234,7 @@ function renderStats(){
     <div class="stat"><b>${pct(manAll,withPay.length)}</b><span>全体の万舟率</span></div>`;
   if(!withPay.length){
     $("statsTable").innerHTML = `<p class="muted center">配当を入れたレースを記録すると、ここに場ごとの万舟率が出ます。</p>`;
-    return;
+    renderAnalysis(); return;
   }
   const map = {};
   withPay.forEach(r=>{
@@ -251,6 +252,7 @@ function renderStats(){
       <div class="vrate">${(s.rate*100).toFixed(1)}%</div>
       <div class="vsub">万舟 ${s.man}/${s.n}R ・ 平均配当 ${yen(Math.round(s.sum/s.n))} ・ 最高 ${yen(s.max)} ・ 1号艇1着率 ${pct(s.in1,s.inN)}</div>
     </div>`).join("");
+  renderAnalysis();
 }
 
 /* ---------- 選手一覧 ---------- */
@@ -668,6 +670,75 @@ document.querySelector(".vfilter").addEventListener("click", ev=>{
 $("venueList").addEventListener("click", ev=>{
   const card = ev.target.closest(".venue-card"); if(card) card.classList.toggle("open");
 });
+
+/* ---------- くわしい分析 ---------- */
+const pctS = (a,b)=> b ? (a/b*100).toFixed(1)+"%" : "―";
+function barRow(label, rate, sub, max){
+  const w = max ? Math.min(100, rate/max*100) : 0;
+  return `<div class="arow"><div class="alab">${label}</div><div class="bar"><i style="width:${w.toFixed(1)}%"></i></div>
+    <div class="vrate">${isNaN(rate)?"―":(rate*100).toFixed(1)+"%"}</div><div class="asub">${sub}</div></div>`;
+}
+function stNum(st){
+  const t = String(st||"").trim().toUpperCase(); if(!t) return NaN;
+  const f = t.startsWith("F"), v = parseFloat(t.replace(/^F/,"").replace(/^\./,"0."));
+  return isNaN(v) ? NaN : (f ? -v : v);
+}
+function renderAnalysis(){
+  const av = $("aVenue").value;
+  const rs = races.filter(r=>!av || r.venue===av);
+  const empty = `<p class="muted center">まだ記録がありません</p>`;
+
+  // グレード別・レース番号別の万舟率
+  const manBy = (keyFn, keys, label)=>{
+    const m = {}; rs.filter(r=>r.payout!=null).forEach(r=>{ const k=keyFn(r); (m[k] ||= {n:0,man:0}); m[k].n++; if(r.payout>=MAN) m[k].man++; });
+    const rows = keys.filter(k=>m[k]);
+    if(!rows.length) return `<h3>${label}</h3>${empty}`;
+    const max = Math.max(...rows.map(k=>m[k].man/m[k].n), 0.0001);
+    return `<h3>${label}</h3>` + rows.map(k=>barRow(esc(k), m[k].man/m[k].n, `万舟 ${m[k].man}/${m[k].n}R`, max)).join("");
+  };
+  $("aGrade").innerHTML = manBy(r=>r.grade, GRADES, "グレード別");
+  $("aRaceNo").innerHTML = manBy(r=>r.race_no+"R", Array.from({length:12},(_,i)=>`${i+1}R`), "レース番号別");
+
+  // コース別の成績
+  const c = [1,2,3,4,5,6].map(l=>({l, n:0, w1:0, w2:0, w3:0}));
+  rs.forEach(r=>(r.entries||[]).forEach(e=>{
+    if(!/^[1-6]$/.test(e.rank) && !["欠場","失格","転覆","F"].includes(e.rank)) return;
+    if(e.rank==="欠場") return;
+    const x = c[e.lane-1]; if(!x) return; x.n++;
+    const k = Number(e.rank); if(k===1) x.w1++; if(k&&k<=2) x.w2++; if(k&&k<=3) x.w3++;
+  }));
+  $("aCourse").innerHTML = c.some(x=>x.n) ? `<table class="rtable brk"><tr><th>枠</th><th>出走</th><th>1着</th><th>1着率</th><th>2連対率</th><th>3連対率</th></tr>
+    ${c.map(x=>`<tr><td><span class="lane l${x.l}">${x.l}</span></td><td>${x.n}</td><td>${x.w1}</td><td><b>${pctS(x.w1,x.n)}</b></td><td>${pctS(x.w2,x.n)}</td><td>${pctS(x.w3,x.n)}</td></tr>`).join("")}</table>` : empty;
+
+  // 展示STと着順
+  const s = [1,2,3,4,5,6].map(k=>({k, n:0, w1:0, w3:0}));
+  let used = 0;
+  rs.forEach(r=>{
+    const es = (r.entries||[]).map(e=>({...e, v:stNum(e.st)})).filter(e=>!isNaN(e.v) && /^[1-6]$/.test(e.rank));
+    if(es.length<2) return; used++;
+    es.sort((a,b)=>a.v-b.v);
+    es.forEach((e,i)=>{ const x=s[i]; x.n++; if(e.rank==="1") x.w1++; if(Number(e.rank)<=3) x.w3++; });
+  });
+  const smax = Math.max(...s.map(x=>x.n?x.w1/x.n:0), 0.0001);
+  $("aSt").innerHTML = used ? s.filter(x=>x.n).map(x=>barRow(`ST${x.k}位`, x.w1/x.n, `1着 ${x.w1}/${x.n}・3連対率 ${pctS(x.w3,x.n)}`, smax)).join("")
+    + `<p class="muted">展示STと着順が両方入った ${used} レースで計算。バーは1着率です。</p>` : `<p class="muted center">展示STと着順を入れたレースを記録すると、ここに出ます。</p>`;
+
+  // お気に入り選手の成績（場のしぼりこみも反映）
+  const favRows = [...favs].map(no=>racers.find(r=>r.no===no)).filter(Boolean).map(r=>{
+    const key = normName(r.name);
+    const hs = []; rs.forEach(rc=>(rc.entries||[]).forEach(e=>{ if(e.name && normName(e.name)===key) hs.push(e); }));
+    const st = hs.filter(e=>/^[1-6]$/.test(e.rank));
+    const k = n=>st.filter(e=>Number(e.rank)<=n).length;
+    return { r, n:hs.length, w1:k(1), w2:k(2), w3:k(3), base:st.length };
+  }).filter(x=>x.n).sort((a,b)=>b.n-a.n || b.w1-a.w1);
+  $("aFav").innerHTML = !favs.size ? `<p class="muted center">「選手」画面で☆を押すと、お気に入りに登録できます。</p>`
+    : !favRows.length ? `<p class="muted center">お気に入り選手が出たレースは、まだ記録されていません。</p>`
+    : `<table class="rtable brk favtab"><tr><th>選手</th><th>出走</th><th>1着</th><th>2連対率</th><th>3連対率</th></tr>
+      ${favRows.map(x=>`<tr data-racer="${esc(x.r.no)}"><td>${ladyMark(x.r)}<span class="${x.r.c==="A1"?"a1":""}">${esc(x.r.name)}</span> ${classBadge(x.r.c)}</td><td>${x.n}</td><td>${x.w1}</td><td>${pctS(x.w2,x.base)}</td><td>${pctS(x.w3,x.base)}</td></tr>`).join("")}</table>`;
+}
+opts($("aVenue"), VENUES, "すべての場");
+$("aVenue").addEventListener("change", renderAnalysis);
+$("aFav").addEventListener("click", ev=>{ const tr = ev.target.closest("[data-racer]"); if(tr) openRacer(tr.dataset.racer); });
 
 /* ---------- 起動 ---------- */
 buildPredForm();
