@@ -10,7 +10,7 @@
   <link rel="apple-touch-icon" href="icons/icon-192.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="競艇道場">
-  <link rel="stylesheet" href="style.css?v=14">
+  <link rel="stylesheet" href="style.css?v=16">
 </head>
 <body>
   <header class="topbar">
@@ -63,11 +63,18 @@
   <!-- 一覧 -->
   <main id="listView" class="view hidden">
     <section class="card filters">
+      <div class="seg" data-seg="list">
+        <button type="button" class="on" data-src="mine">自分の記録</button>
+        <button type="button" data-src="official">公式の結果</button>
+      </div>
+      <p class="muted off-only hidden" id="offInfoList"></p>
+      <label class="off-only hidden">日付<select id="lDate"></select></label>
       <div class="grid2">
         <label>レース場<select id="lVenue"></select></label>
         <label>グレード<select id="lGrade"></select></label>
       </div>
-      <label class="check"><input id="lFinal" type="checkbox"> 優勝戦（優勝者）だけ表示</label>
+      <label class="check"><input id="lFinal" type="checkbox"> <span>優勝戦（優勝者）だけ表示<span class="off-only hidden">（全日程）</span></span></label>
+      <label class="check off-only hidden"><input id="lLady" type="checkbox"> <span><span class="lady">♡</span> 女子戦だけ表示</span></label>
     </section>
     <p id="listCount" class="muted center"></p>
     <div id="raceList"></div>
@@ -75,6 +82,13 @@
 
   <!-- 万舟率 -->
   <main id="statsView" class="view hidden">
+    <section class="card filters">
+      <div class="seg" data-seg="stats">
+        <button type="button" class="on" data-src="mine">自分の記録</button>
+        <button type="button" data-src="official">公式データ</button>
+      </div>
+      <p class="muted" id="statsSrcInfo">自分で記録したレースから計算しています。</p>
+    </section>
     <section class="card">
       <h2>レース場別 万舟率</h2>
       <p class="muted">記録したレースのうち、3連単の配当が10,000円以上だった割合です。</p>
@@ -197,6 +211,6 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="config.js?v=1"></script>
   <script src="venues.js?v=13"></script>
-  <script src="app.js?v=14"></script>
+  <script src="app.js?v=16"></script>
 </body>
 </html>

@@ -27,7 +27,7 @@ function show(viewId){
   if(viewId==="statsView") renderStats();
   if(viewId==="racerView") renderRacers();
   if(viewId==="predView") renderPreds();
-  if(viewId==="otherView") renderVenues();
+  if(viewId==="otherView"){ renderVenues(); loadOfficial().then(()=>{ if(!$("otherView").classList.contains("hidden")) renderVenues(); }).catch(()=>{}); }
   window.scrollTo(0,0);
 }
 document.querySelectorAll(".tab").forEach(t=>t.addEventListener("click",()=>show(t.dataset.view)));
@@ -175,13 +175,20 @@ function buildFilters(){
 }
 function renderList(){
   const v=$("lVenue").value, g=$("lGrade").value, f=$("lFinal").checked;
-  const list = races.filter(r=>(!v||r.venue===v)&&(!g||r.grade===g)&&(!f||r.is_final));
-  $("listCount").textContent = races.length ? `${list.length}件` : "";
+  const off = listSrc==="official";
+  if(off && !official) return;
+  const base = off ? official : races;
+  const d = $("lDate").value, lady = $("lLady").checked;
+  let list = base.filter(r=>(!v||r.venue===v)&&(!g||r.grade===g)&&(!f||r.is_final)&&(!off||f||r.race_date===d)&&(!off||!lady||r.lady));
+  const total = list.length;
+  list = list.slice(0, 400);
+  $("listCount").textContent = base.length ? `${total}件${total>list.length?`（先頭${list.length}件を表示）`:""}` : "";
   if(!list.length){
-    $("raceList").innerHTML = `<div class="card center muted">${races.length?"条件に合う記録はありません":"まだ記録がありません。「記録する」から追加しましょう"}</div>`;
+    $("raceList").innerHTML = `<div class="card center muted">${base.length?"条件に合うレースはありません":"まだ記録がありません。「記録する」から追加しましょう"}</div>`;
     return;
   }
   $("raceList").innerHTML = list.map(r=>{
+    if(r.official) return officialCard(r);
     const es = (r.entries||[]);
     const win = es.find(e=>e.rank==="1");
     const man = r.payout!=null && r.payout>=MAN;
@@ -209,6 +216,33 @@ function renderList(){
     </div>`;
   }).join("");
 }
+function officialCard(r){
+  const es = r.entries, win = es.find(e=>e.rank==="1");
+  const man = r.payout!=null && r.payout>=MAN;
+  return `<div class="race" data-id="${r.id}">
+    <div class="race-head">
+      <div>
+        <div class="race-title">${esc(r.venue)} ${r.race_no}R <span class="muted">${esc(r.rtype)}</span></div>
+        <div class="race-sub">${esc(r.race_date)}
+          <span class="badge ${esc(r.grade)}">${esc(r.grade)}</span>${r.is_final?`<span class="badge final">優勝戦</span>`:""}${r.lady?`<span class="badge ladyb">女子戦</span>`:""}</div>
+        <div class="race-sub ellip">${esc(r.race_name)}</div>
+        ${r.is_final&&win?`<div class="winner">🏆 優勝：<b>${racerLabel(win.name)}</b></div>`:""}
+      </div>
+      <div class="race-right">
+        <div class="combo">${esc(r.result||"―")}</div>
+        <div class="payout ${man?"man":""}">${man?"万舟 ":""}${yen(r.payout)}</div>
+        <div class="payout">${esc(r.kim)}</div>
+      </div>
+    </div>
+    <div class="race-body">
+      <p class="muted">${esc(r.weather)}・風 ${esc(r.wdir)} ${r.wsp}m・波 ${r.wave}cm</p>
+      <table class="rtable"><tr><th>枠</th><th>選手名</th><th>進入</th><th>展示<br>ST</th><th>着順</th></tr>
+      ${es.map(e=>`<tr><td><span class="lane l${e.lane}">${e.lane}</span></td><td>${racerLabel(e.name)}<div class="muted">${esc(e.no)}・モーター${esc(e.motor)}</div></td><td>${e.course||"―"}</td><td class="mrate">${esc(e.exh||"―")}<br>${esc(e.st||"―")}</td><td><b class="${e.rank==="1"?"a1":""}">${esc(e.rank||"―")}</b></td></tr>`).join("")}
+      </table>
+      <div class="pays">${Object.entries(r.pays).map(([k,[c,y]])=>`<span><b>${esc(k)}</b> ${esc(c)} ${yen(y)}</span>`).join("")}</div>
+    </div>
+  </div>`;
+}
 $("raceList").addEventListener("click", async (ev)=>{
   const pr = ev.target.closest("[data-predict]");
   if(pr) return predictFrom(pr.dataset.predict);
@@ -225,7 +259,7 @@ $("raceList").addEventListener("click", async (ev)=>{
 
 /* ---------- 万舟率 ---------- */
 function renderStats(){
-  const withPay = races.filter(r=>r.payout!=null);
+  const withPay = statRaces().filter(r=>r.payout!=null);
   const manAll = withPay.filter(r=>r.payout>=MAN).length;
   const pct = (a,b)=> b? (a/b*100).toFixed(1)+"%" : "―";
   $("statsSummary").innerHTML = `
@@ -360,8 +394,36 @@ function openRacer(no){
         <td><span class="lane l${e.lane}">${e.lane}</span></td><td>${esc(e.st||"―")}</td>
         <td><b class="${e.rank==="1"?"a1":""}">${esc(e.rank||"―")}</b></td></tr>`).join("")}</table>`
       : `<p class="muted center">この選手が出たレースはまだ記録されていません。<br>出走表に名前を入れて記録すると、ここに履歴が出ます。</p>`}`;
+  $("sheetBody").insertAdjacentHTML("beforeend", `<div id="sheetOfficial"><h3>公式データでの成績</h3><p class="muted center">読み込んでいます…</p></div>`);
+  loadOfficial().then(()=>{ const el=$("sheetOfficial"); if(el && !$("racerSheet").classList.contains("hidden")) el.outerHTML = officialRacerHtml(r); })
+    .catch(()=>{ const el=$("sheetOfficial"); if(el) el.innerHTML = ""; });
   $("racerSheet").classList.remove("hidden");
   document.body.style.overflow="hidden";
+}
+function officialRacerHtml(r){
+  const hist = [];
+  official.forEach(rc=>rc.entries.forEach(e=>{ if(e.no===r.no) hist.push({rc,e}); }));
+  const st = hist.filter(h=>/^[1-6]$/.test(h.e.rank));
+  const k = n=>st.filter(h=>Number(h.e.rank)<=n).length;
+  const wins = hist.filter(h=>h.rc.is_final && h.e.rank==="1");
+  const shown = hist.slice(0, 40);
+  return `<div id="sheetOfficial"><h3>公式データでの成績（${esc(officialPeriod())}）</h3>
+    <div class="summary">
+      <div class="stat"><b>${hist.length}</b><span>出走</span></div>
+      <div class="stat"><b>${k(1)}</b><span>1着</span></div>
+      <div class="stat"><b>${wins.length}</b><span>優勝</span></div>
+      <div class="stat"><b>${pctS(k(1),st.length)}</b><span>1着率</span></div>
+      <div class="stat"><b>${pctS(k(2),st.length)}</b><span>2連対率</span></div>
+      <div class="stat"><b>${pctS(k(3),st.length)}</b><span>3連対率</span></div>
+    </div>
+    ${wins.length?`<p class="winner">🏆 優勝：${wins.map(h=>`${esc(h.rc.race_date.slice(5).replace("-","/"))} ${esc(h.rc.venue)}（${esc(h.rc.grade)}）`).join("、")}</p>`:""}
+    ${hist.length ? `<table class="rtable"><tr><th>日付</th><th>場・R</th><th>枠/進入</th><th>ST</th><th>着順</th></tr>
+      ${shown.map(({rc,e})=>`<tr><td>${esc(rc.race_date.slice(5).replace("-","/"))}</td>
+        <td>${esc(rc.venue)} ${rc.race_no}R<div class="muted">${esc(rc.rtype)}${rc.grade!=="一般"?"・"+esc(rc.grade):""}</div></td>
+        <td><span class="lane l${e.lane} mini">${e.lane}</span> ${e.course||"―"}</td><td>${esc(e.st||"―")}</td>
+        <td><b class="${e.rank==="1"?"a1":""}">${esc(e.rank||"―")}</b></td></tr>`).join("")}</table>
+      ${hist.length>shown.length?`<p class="muted center">新しい順に${shown.length}走を表示（全${hist.length}走）</p>`:""}`
+      : `<p class="muted center">この期間の出走はありません。</p>`}</div>`;
 }
 function avgSt(hist){
   const v = hist.map(h=>parseFloat(String(h.e.st||"").replace(/^F/i,"").replace(/^\./,"0."))).filter(x=>!isNaN(x));
@@ -623,7 +685,23 @@ $("predList").addEventListener("click", async ev=>{
 });
 
 /* ---------- その他：24場の特徴 ---------- */
-let venueFilter = "";
+let venueFilter = "", openVenues = new Set();
+function venueOfficial(name){
+  const rs = official.filter(r=>r.venue===name);
+  if(!rs.length) return "";
+  const wp = rs.filter(r=>r.payout!=null), man = wp.filter(r=>r.payout>=MAN).length;
+  const c1 = rs.filter(r=>r.entries.some(e=>e.rank==="1" && e.course===1)).length;
+  const avg = wp.length ? Math.round(wp.reduce((a,r)=>a+r.payout,0)/wp.length) : null;
+  const kim = {}; rs.forEach(r=>{ if(r.kim) kim[r.kim]=(kim[r.kim]||0)+1; });
+  const topK = Object.entries(kim).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([k,n])=>`${esc(k)} ${pctS(n,rs.length)}`).join("・");
+  return `<h3>公式データ（${esc(officialPeriod())}・${rs.length}R）</h3>
+    <div class="summary mine">
+      <div class="stat"><b>${pctS(man,wp.length)}</b><span>万舟率</span></div>
+      <div class="stat"><b>${pctS(c1,rs.length)}</b><span>1コース1着率</span></div>
+      <div class="stat"><b>${yen(avg)}</b><span>3連単の平均配当</span></div>
+    </div>
+    <p class="muted">決まり手：${topK}</p>`;
+}
 function venueMine(name){
   const rs = races.filter(r=>r.venue===name);
   const withPay = rs.filter(r=>r.payout!=null);
@@ -645,7 +723,7 @@ function venueMine(name){
 function renderVenues(){
   const list = (window.VENUE_INFO||[]).filter(v=>!venueFilter || v.water===venueFilter || v.tags.includes(venueFilter));
   $("venueList").innerHTML = list.map(v=>`
-    <div class="race venue-card">
+    <div class="race venue-card ${openVenues.has(v.name)?"open":""}" data-vname="${esc(v.name)}">
       <div class="race-head">
         <div>
           <div class="race-title"><span class="vno">${esc(v.no)}</span>${esc(v.name)} <span class="muted">${esc(v.pref)}</span></div>
@@ -656,6 +734,7 @@ function renderVenues(){
       <div class="vfeat">${esc(v.feature)}</div>
       <div class="race-body">
         <p class="vtip">💡 <b>狙い方：</b>${esc(v.tip)}</p>
+        ${official?venueOfficial(v.name):""}
         <h3>自分の成績（${esc(v.name)}）</h3>
         ${venueMine(v.name)}
       </div>
@@ -668,7 +747,9 @@ document.querySelector(".vfilter").addEventListener("click", ev=>{
   renderVenues();
 });
 $("venueList").addEventListener("click", ev=>{
-  const card = ev.target.closest(".venue-card"); if(card) card.classList.toggle("open");
+  const card = ev.target.closest(".venue-card"); if(!card) return;
+  card.classList.toggle("open");
+  if(card.classList.contains("open")) openVenues.add(card.dataset.vname); else openVenues.delete(card.dataset.vname);
 });
 
 /* ---------- くわしい分析 ---------- */
@@ -685,7 +766,7 @@ function stNum(st){
 }
 function renderAnalysis(){
   const av = $("aVenue").value;
-  const rs = races.filter(r=>!av || r.venue===av);
+  const rs = statRaces().filter(r=>!av || r.venue===av);
   const empty = `<p class="muted center">まだ記録がありません</p>`;
 
   // グレード別・レース番号別の万舟率
@@ -704,10 +785,10 @@ function renderAnalysis(){
   rs.forEach(r=>(r.entries||[]).forEach(e=>{
     if(!/^[1-6]$/.test(e.rank) && !["欠場","失格","転覆","F"].includes(e.rank)) return;
     if(e.rank==="欠場") return;
-    const x = c[e.lane-1]; if(!x) return; x.n++;
+    const x = c[(e.course||e.lane)-1]; if(!x) return; x.n++;
     const k = Number(e.rank); if(k===1) x.w1++; if(k&&k<=2) x.w2++; if(k&&k<=3) x.w3++;
   }));
-  $("aCourse").innerHTML = c.some(x=>x.n) ? `<table class="rtable brk"><tr><th>枠</th><th>出走</th><th>1着</th><th>1着率</th><th>2連対率</th><th>3連対率</th></tr>
+  $("aCourse").innerHTML = c.some(x=>x.n) ? `<table class="rtable brk"><tr><th>${statsSrc==="official"?"進入":"枠"}</th><th>出走</th><th>1着</th><th>1着率</th><th>2連対率</th><th>3連対率</th></tr>
     ${c.map(x=>`<tr><td><span class="lane l${x.l}">${x.l}</span></td><td>${x.n}</td><td>${x.w1}</td><td><b>${pctS(x.w1,x.n)}</b></td><td>${pctS(x.w2,x.n)}</td><td>${pctS(x.w3,x.n)}</td></tr>`).join("")}</table>` : empty;
 
   // 展示STと着順
@@ -726,7 +807,7 @@ function renderAnalysis(){
   // お気に入り選手の成績（場のしぼりこみも反映）
   const favRows = [...favs].map(no=>racers.find(r=>r.no===no)).filter(Boolean).map(r=>{
     const key = normName(r.name);
-    const hs = []; rs.forEach(rc=>(rc.entries||[]).forEach(e=>{ if(e.name && normName(e.name)===key) hs.push(e); }));
+    const hs = []; rs.forEach(rc=>(rc.entries||[]).forEach(e=>{ if(e.no ? e.no===r.no : (e.name && normName(e.name)===key)) hs.push(e); }));
     const st = hs.filter(e=>/^[1-6]$/.test(e.rank));
     const k = n=>st.filter(e=>Number(e.rank)<=n).length;
     return { r, n:hs.length, w1:k(1), w2:k(2), w3:k(3), base:st.length };
@@ -739,6 +820,66 @@ function renderAnalysis(){
 opts($("aVenue"), VENUES, "すべての場");
 $("aVenue").addEventListener("change", renderAnalysis);
 $("aFav").addEventListener("click", ev=>{ const tr = ev.target.closest("[data-racer]"); if(tr) openRacer(tr.dataset.racer); });
+
+/* ---------- 公式データ（全レースの成績） ---------- */
+let official = null, officialInfo = null, officialLoading = null;
+const JCD = Object.fromEntries(VENUES.map((v,i)=>[String(i+1).padStart(2,"0"), v]));
+function loadOfficial(){
+  if(official) return Promise.resolve(official);
+  if(officialLoading) return officialLoading;
+  officialLoading = (async()=>{
+    const idx = await (await fetch("data/results-index.json?v=15")).json();
+    officialInfo = idx;
+    const parts = await Promise.all(idx.months.map(m=>fetch("data/"+m.file+"?v=15").then(r=>r.json())));
+    official = parts.flat().map(a=>{
+      const [d,jcd,rno,grade,title,rtype,kim,weather,wdir,wsp,wave,lady,es,pays] = a;
+      const t3 = pays["3連単"];
+      const entries = es.map(e=>({ lane:e[0], no:e[1], name:e[2], rank:e[3], st:e[4], course:e[5], motor:e[6], exh:e[7] }));
+      const top = [1,2,3].map(k=>entries.find(e=>e.rank===String(k))?.lane);
+      return { id:`o${d}${jcd}${rno}`, official:true, race_date:d, venue:JCD[jcd], race_no:rno, grade, race_name:title, rtype,
+        is_final: rtype==="優勝戦", lady:!!lady, kim, weather, wdir, wsp, wave, entries, pays,
+        result: t3 ? t3[0] : (top.every(Boolean) ? top.join("-") : null), payout: t3 ? t3[1] : null };
+    });
+    official.sort((a,b)=>b.race_date.localeCompare(a.race_date) || a.venue.localeCompare(b.venue,"ja") || a.race_no-b.race_no);
+    return official;
+  })();
+  return officialLoading;
+}
+function officialPeriod(){
+  if(!officialInfo) return "";
+  const ms = officialInfo.months; return `${ms[0].from.replaceAll("-","/")}〜${ms[ms.length-1].to.replaceAll("-","/")}`;
+}
+let listSrc = "mine", statsSrc = "mine";
+function setSeg(name, src){
+  document.querySelectorAll(`[data-seg="${name}"] button`).forEach(b=>b.classList.toggle("on", b.dataset.src===src));
+}
+document.querySelector('[data-seg="list"]').addEventListener("click", async ev=>{
+  const b = ev.target.closest("[data-src]"); if(!b) return;
+  listSrc = b.dataset.src; setSeg("list", listSrc);
+  document.querySelectorAll("#listView .off-only").forEach(x=>x.classList.toggle("hidden", listSrc!=="official"));
+  if(listSrc==="official"){
+    $("raceList").innerHTML = `<div class="card center muted">公式データを読み込んでいます…</div>`; $("listCount").textContent="";
+    await loadOfficial();
+    if(!$("lDate").options.length){
+      const days = [...new Set(official.map(r=>r.race_date))];
+      $("lDate").innerHTML = days.map(d=>`<option value="${d}">${d.replaceAll("-","/")}（${"日月火水木金土"[new Date(d+"T00:00:00").getDay()]}）</option>`).join("");
+    }
+    $("offInfoList").textContent = `${officialPeriod()}の全${official.length.toLocaleString("ja-JP")}レース（公式の競走成績より）`;
+  }
+  renderList();
+});
+document.querySelector('[data-seg="stats"]').addEventListener("click", async ev=>{
+  const b = ev.target.closest("[data-src]"); if(!b) return;
+  statsSrc = b.dataset.src; setSeg("stats", statsSrc);
+  if(statsSrc==="official"){
+    $("statsSrcInfo").textContent = "公式データを読み込んでいます…";
+    await loadOfficial();
+    $("statsSrcInfo").textContent = `${officialPeriod()}の全${official.length.toLocaleString("ja-JP")}レース（公式の競走成績）から計算しています。コース別は実際の進入コースで数えます。`;
+  } else $("statsSrcInfo").textContent = "自分で記録したレースから計算しています。";
+  renderStats();
+});
+const statRaces = ()=> statsSrc==="official" && official ? official : races;
+["lDate","lLady"].forEach(id=>$(id).addEventListener("change", renderList));
 
 /* ---------- 起動 ---------- */
 buildPredForm();

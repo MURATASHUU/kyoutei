@@ -177,3 +177,11 @@ div.rmain{cursor:default}
 .asub{grid-column:2/4;font-size:12px;color:var(--muted);padding-bottom:6px;border-bottom:1px solid var(--line)}
 .favtab tr[data-racer]{cursor:pointer}
 .favtab td:first-child{white-space:nowrap}
+/* 公式データ */
+.seg{display:flex;background:var(--sky);border-radius:12px;padding:4px;gap:4px;margin-bottom:10px}
+.seg button{flex:1;border:none;background:none;border-radius:9px;min-height:42px;font-size:14px;color:var(--navy);font-weight:700}
+.seg button.on{background:var(--blue);color:#fff}
+.badge.ladyb{background:#ff5fa2;color:#fff}
+.ellip{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:56vw}
+.pays{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;margin-top:10px}
+.pays b{color:var(--blue)}
