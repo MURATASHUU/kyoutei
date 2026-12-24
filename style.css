@@ -185,3 +185,4 @@ div.rmain{cursor:default}
 .ellip{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:56vw}
 .pays{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;margin-top:10px}
 .pays b{color:var(--blue)}
+.quiz{margin:4px 0 14px}

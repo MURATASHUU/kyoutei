@@ -26,7 +26,7 @@ function show(viewId){
   if(viewId==="listView") renderList();
   if(viewId==="statsView") renderStats();
   if(viewId==="racerView") renderRacers();
-  if(viewId==="predView") renderPreds();
+  if(viewId==="predView"){ renderPreds(); loadOfficial().then(()=>{ renderCard(); renderPicker(); autoSettle(); }).catch(()=>{}); }
   if(viewId==="otherView"){ renderVenues(); loadOfficial().then(()=>{ if(!$("otherView").classList.contains("hidden")) renderVenues(); }).catch(()=>{}); }
   window.scrollTo(0,0);
 }
@@ -240,10 +240,18 @@ function officialCard(r){
       ${es.map(e=>`<tr><td><span class="lane l${e.lane}">${e.lane}</span></td><td>${racerLabel(e.name)}<div class="muted">${esc(e.no)}・モーター${esc(e.motor)}</div></td><td>${e.course||"―"}</td><td class="mrate">${esc(e.exh||"―")}<br>${esc(e.st||"―")}</td><td><b class="${e.rank==="1"?"a1":""}">${esc(e.rank||"―")}</b></td></tr>`).join("")}
       </table>
       <div class="pays">${Object.entries(r.pays).map(([k,[c,y]])=>`<span><b>${esc(k)}</b> ${esc(c)} ${yen(y)}</span>`).join("")}</div>
+      <button class="btn btn-outline" data-opredict="${r.id}">🎯 このレースでエアー予想</button>
     </div>
   </div>`;
 }
 $("raceList").addEventListener("click", async (ev)=>{
+  const op = ev.target.closest("[data-opredict]");
+  if(op){
+    const r = official.find(x=>x.id===op.dataset.opredict); if(!r) return;
+    $("pDate").value = r.race_date; $("pVenue").value = r.venue; $("pRaceNo").value = String(r.race_no);
+    pBets = []; renderBets(); show("predView"); renderCard(); renderPicker();
+    $("pCard").scrollIntoView({behavior:"smooth", block:"start"}); return;
+  }
   const pr = ev.target.closest("[data-predict]");
   if(pr) return predictFrom(pr.dataset.predict);
   const del = ev.target.closest("[data-del]");
@@ -451,9 +459,23 @@ function buildPredForm(){
   renderCard(); renderPicker(); renderBets();
 }
 // 記録した出走表があれば、予想フォームに表示する
-function cardRace(){ return races.find(r=>r.race_date===$("pDate").value && r.venue===$("pVenue").value && r.race_no===Number($("pRaceNo").value)); }
+function findOfficial(d, v, n){ return official ? official.find(r=>r.race_date===d && r.venue===v && r.race_no===n) : null; }
+function cardRace(){
+  const d=$("pDate").value, v=$("pVenue").value, n=Number($("pRaceNo").value);
+  const mine = races.find(r=>r.race_date===d && r.venue===v && r.race_no===n);
+  if(mine && (mine.entries||[]).some(e=>e.name||e.st||e.motor)) return mine;
+  return findOfficial(d, v, n) || mine;
+}
 function renderCard(){
   const r = cardRace();
+  if(r && r.official){
+    $("pCard").innerHTML = `<h3>出走表（公式データ）</h3>
+      <p class="muted">${esc(r.race_name)}・${esc(r.rtype)}・<span class="badge ${esc(r.grade)}">${esc(r.grade)}</span>${r.lady?`<span class="badge ladyb">女子戦</span>`:""}<br>結果はかくしています。保存すると公式の払戻で自動で答え合わせします。</p>
+      <table class="rtable"><tr><th>枠</th><th>選手名</th><th>展示<br>タイム</th><th>モーター</th></tr>
+      ${r.entries.map(e=>`<tr><td><span class="lane l${e.lane}">${e.lane}</span></td><td>${racerLabel(e.name)}<div class="muted">${esc(e.no)}</div></td><td>${esc(e.exh||"―")}</td><td>No.${esc(e.motor||"―")}</td></tr>`).join("")}
+      </table>`;
+    return;
+  }
   const es = (r?.entries||[]).filter(e=>e.name||e.st||e.motor);
   if(!r || !es.length){ $("pCard").innerHTML = ""; return; }
   $("pCard").innerHTML = `<h3>出走表（記録から）</h3>
@@ -551,15 +573,55 @@ $("predForm").addEventListener("submit", async ev=>{
   const row = { race_date:$("pDate").value, venue:$("pVenue").value, race_no:Number($("pRaceNo").value),
     bets:pBets, memo:$("pMemo").value.trim()||null };
   msg($("predMsg"), "保存しています…");
+  const off = findOfficial(row.race_date, row.venue, row.race_no);
+  if(off) Object.assign(row, officialSettle(row, off));
   const { data, error } = await sb.from("predictions").insert(row).select().single();
   if(error) return msg($("predMsg"), "保存できませんでした："+error.message, "err");
   preds.unshift(data); sortPreds();
   pBets = []; renderBets(); $("pMemo").value="";
-  if(row.race_no<12) $("pRaceNo").value = String(row.race_no+1);
-  msg($("predMsg"), `保存しました（${row.venue} ${row.race_no}R）。結果が出たら下の一覧から入れてください`, "ok");
-  renderPreds();
+  if(off){
+    const s = settle(data);
+    msg($("predMsg"), `答え合わせ：結果は ${data.result}（3連単 ${yen(off.payout)}）… ${s.hit?`🎯 的中！ 払戻 ${yen(s.ret)}（投資 ${yen(s.cost)}）`:`はずれ（投資 ${yen(s.cost)}）`}`, s.hit?"ok":"err");
+  } else {
+    if(row.race_no<12) $("pRaceNo").value = String(row.race_no+1);
+    msg($("predMsg"), `保存しました（${row.venue} ${row.race_no}R）。結果が出たら下の一覧から入れてください`, "ok");
+  }
+  renderCard(); renderPicker(); renderPreds();
 });
 
+// 公式データの結果・払戻から答え合わせ用の値を作る
+function officialSettle(p, off){
+  const top = [1,2,3].map(k=>off.entries.find(e=>e.rank===String(k))?.lane);
+  const result = top.every(Boolean) ? top.join("-") : (off.result || null);
+  if(!result) return {};
+  const res = result.split("-").map(Number), payouts = {};
+  (p.bets||[]).forEach(b=>{ if(isHit(b,res) && off.pays[b.type]) payouts[b.type] = off.pays[b.type][1]; });
+  return { result, payouts };
+}
+// 結果待ちの予想で、公式データに結果があるものは自動で答え合わせ
+let autoSettling = false;
+async function autoSettle(){
+  if(!official || autoSettling) return;
+  autoSettling = true;
+  try{
+    for(const p of preds.filter(x=>!x.result)){
+      const off = findOfficial(p.race_date, p.venue, p.race_no); if(!off) continue;
+      const upd = officialSettle(p, off); if(!upd.result) continue;
+      const { data, error } = await sb.from("predictions").update(upd).eq("id", p.id).select().single();
+      if(!error && data) preds = preds.map(x=>x.id===data.id?data:x);
+    }
+  } finally { autoSettling = false; }
+  if(!$("predView").classList.contains("hidden")) renderPreds();
+}
+$("pQuiz").onclick = async ()=>{
+  msg($("predMsg"), "公式データを読み込んでいます…");
+  await loadOfficial();
+  const r = official[Math.floor(Math.random()*official.length)];
+  $("pDate").value = r.race_date; $("pVenue").value = r.venue; $("pRaceNo").value = String(r.race_no);
+  pBets = []; pSel = []; renderBets(); renderCard(); renderPicker();
+  msg($("predMsg"), `出題：${r.race_date.replaceAll("-","/")} ${r.venue} ${r.race_no}R。買い目を決めて保存すると答え合わせします。`, "ok");
+  $("pCard").scrollIntoView({behavior:"smooth", block:"start"});
+};
 function sortPreds(){ preds.sort((a,b)=>b.race_date.localeCompare(a.race_date) || (b.created_at||"").localeCompare(a.created_at||"")); }
 async function loadPreds(){
   const { data, error } = await sb.from("predictions").select("*").order("race_date",{ascending:false}).limit(3000);

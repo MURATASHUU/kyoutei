@@ -10,7 +10,7 @@
   <link rel="apple-touch-icon" href="icons/icon-192.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="競艇道場">
-  <link rel="stylesheet" href="style.css?v=16">
+  <link rel="stylesheet" href="style.css?v=17">
 </head>
 <body>
   <header class="topbar">
@@ -131,6 +131,7 @@
     </section>
     <form id="predForm" class="card">
       <h2>エアー予想を立てる</h2>
+      <button type="button" id="pQuiz" class="btn btn-outline quiz">🎲 公式の過去レースから出題（答え合わせつき）</button>
       <p class="muted">お金は使いません。買い目と金額を決めて、あとで結果を入れると的中と回収率がわかります。</p>
       <div class="grid2">
         <label>日付<input id="pDate" type="date" required></label>
@@ -211,6 +212,6 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="config.js?v=1"></script>
   <script src="venues.js?v=13"></script>
-  <script src="app.js?v=16"></script>
+  <script src="app.js?v=17"></script>
 </body>
 </html>
